@@ -185,4 +185,7 @@ body.hq .glass { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px
   padding: 12px 16px; animation: fade .4s; }
 .tur-top { display: flex; align-items: center; gap: 10px; font-size: 15px; margin-bottom: 4px; }
 .tur-top .btn { margin-left: auto; }
+#tur .tur-top, #turTeks { transition: opacity .22s ease, transform .22s ease; }
+#tur.ganti .tur-top, #tur.ganti #turTeks { opacity: 0; transform: translateY(4px); }
+#turBar { transition: width .8s ease; }
 #turTeks { font-size: 13.5px; line-height: 1.5; color: #dfe7f1; }

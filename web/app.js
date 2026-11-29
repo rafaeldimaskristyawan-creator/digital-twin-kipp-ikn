@@ -189,14 +189,20 @@ function perbaruiBangunan() {
   viewer.scene.requestRender();
   const minT = Number($("minTinggi").value);
   for (const b of STATE.bangunan) {
-    const pg = b.e.polygon;
-    if (STATE.terrainAktif) {
-      pg.height = b.p.z_dasar_m + STATE.offsetTinggi - 2;   // tenggelam 2 m agar tidak melayang di lereng
-      pg.extrudedHeight = b.p.z_atap_m + STATE.offsetTinggi;
-    } else { pg.height = 0; pg.extrudedHeight = b.p.tinggi_m; }
-    pg.material = warnaBangunan(b);
-    b.e.description = deskripsi(b.p);
-    b.e.show = $("lyBangunan").checked && b.p.tinggi_m >= minT && STATE.lod === "lod1";
+    const pg = b.e.polygon, c = b.cache || (b.cache = {});
+    const show = $("lyBangunan").checked && b.p.tinggi_m >= minT && STATE.lod === "lod1";
+    const [h0, h1] = STATE.terrainAktif
+      ? [b.p.z_dasar_m + STATE.offsetTinggi - 2, b.p.z_atap_m + STATE.offsetTinggi]   // tenggelam 2 m agar tidak melayang di lereng
+      : [0, b.p.tinggi_m];
+    if (c.h0 !== h0) { pg.height = h0; c.h0 = h0; }
+    if (c.h1 !== h1) { pg.extrudedHeight = h1; c.h1 = h1; }
+    if (show || c.warna === undefined) {          // LOD1 tersembunyi tidak perlu diwarnai ulang
+      const w = warnaBangunan(b), key = w.toCssColorString();
+      if (c.warna !== key) { pg.material = w; c.warna = key; }
+    }
+    const desk = deskripsi(b.p);
+    if (c.desk !== desk) { b.e.description = desk; c.desk = desk; }
+    if (b.e.show !== show) b.e.show = show;
   }
   if (STATE.lod === "lod2") warnaiLod2();
   perbaruiStatistik();
@@ -525,10 +531,21 @@ function curahHujanSkenario() {
 }
 
 let airPrim = null;
+let airDasar = null;   // tinggi (ellipsoid) saat primitive air dibangun
 function gambarAir(level) {
-  if (airPrim) { viewer.scene.primitives.remove(airPrim); airPrim = null; }
-  renderKontinu(level !== null && !!STATE.aoiRing);
-  if (level === null || !STATE.aoiRing) return;
+  renderKontinu((level !== null && !!STATE.aoiRing) || !!STATE.tur);
+  if (level === null || !STATE.aoiRing) { if (airPrim) airPrim.show = false; return; }
+  const hTarget = level + STATE.offsetTinggi;
+  if (airPrim && airDasar !== null) {
+    // geser vertikal sepanjang normal permukaan di pusat AOI (AOI kecil -> cukup akurat)
+    const c = Cesium.Cartesian3.fromDegrees(STATE.center[0], STATE.center[1], 0);
+    const n = Cesium.Ellipsoid.WGS84.geodeticSurfaceNormal(c, new Cesium.Cartesian3());
+    Cesium.Cartesian3.multiplyByScalar(n, hTarget - airDasar, n);
+    airPrim.modelMatrix = Cesium.Matrix4.fromTranslation(n, airPrim.modelMatrix);
+    airPrim.show = true; viewer.scene.requestRender();
+    return;
+  }
+  airDasar = hTarget;
   airPrim = viewer.scene.primitives.add(new Cesium.Primitive({
     geometryInstances: new Cesium.GeometryInstance({ geometry: new Cesium.PolygonGeometry({
       polygonHierarchy: new Cesium.PolygonHierarchy(Cesium.Cartesian3.fromDegreesArray(STATE.aoiRing.flat())),
@@ -924,44 +941,113 @@ function setLod(lod) {
 
 // ------------------------------------------------------------------ MODE TUR OTOMATIS (untuk presentasi / rekam video)
 const tunggu = (ms) => new Promise((r) => setTimeout(r, ms));
+const halus = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;   // cubic ease-in-out
 function setCek(id, val) { const el = $(id); if (el && !el.disabled && el.checked !== val) { el.checked = val; el.dispatchEvent(new Event("change")); } }
 function klikTab(id) { document.querySelector(`.tab[data-tab="${id}"]`)?.click(); }
-function terbang(lon, lat, tinggiDiAtasTanah, heading, pitch, durasi = 3) {
+
+// Terbang dengan percepatan/perlambatan halus, tanpa "lompatan" naik-turun untuk jarak dekat,
+// durasi otomatis menyesuaikan jarak tempuh.
+function terbang(lon, lat, tinggiDiAtasTanah, heading, pitch, durasi) {
+  const tujuan = Cesium.Cartesian3.fromDegrees(lon, lat, tinggiDiAtasTanah + (STATE.terrainAktif ? STATE.tinggiTanahPusat : 0));
+  const jarak = Cesium.Cartesian3.distance(viewer.camera.positionWC, tujuan);
+  const dur = durasi ?? Math.min(6, Math.max(3, 2.2 + jarak / 1200));
+  const hNow = viewer.camera.positionCartographic.height, hTo = Cesium.Cartographic.fromCartesian(tujuan).height;
   return new Promise((res) => viewer.camera.flyTo({
-    destination: Cesium.Cartesian3.fromDegrees(lon, lat, tinggiDiAtasTanah + (STATE.terrainAktif ? STATE.tinggiTanahPusat : 0)),
+    destination: tujuan,
     orientation: { heading: Cesium.Math.toRadians(heading), pitch: Cesium.Math.toRadians(pitch), roll: 0 },
-    duration: durasi, complete: res, cancel: res }));
+    duration: dur, maximumHeight: Math.max(hNow, hTo) + jarak * 0.15,
+    easingFunction: Cesium.EasingFunction.QUADRATIC_IN_OUT,
+    complete: res, cancel: res }));
 }
 function pusatBangunan(id) { return STATE.bangunan.find((b) => b.p.id === id); }
-async function orbit(id, jarak, derajat, detik) {
+function titikBangunan(b) {
+  return Cesium.Cartesian3.fromDegrees(b.pusat[0], b.pusat[1], b.p.z_atap_m * 0.6 + b.p.z_dasar_m * 0.4 + STATE.offsetTinggi);
+}
+// Orbit: masuk ke posisi awal orbit dengan mulus, lalu berputar dengan kecepatan yang naik-turun halus
+async function orbit(id, jarak, derajat, detik, pitch = -28) {
   const b = pusatBangunan(id);
-  if (!b) return;
-  const target = Cesium.Cartesian3.fromDegrees(b.pusat[0], b.pusat[1], b.p.z_atap_m * 0.6 + b.p.z_dasar_m * 0.4 + STATE.offsetTinggi);
-  const t0 = performance.now(), h0 = viewer.camera.heading;
+  if (!b || !STATE.tur) return;
+  const target = titikBangunan(b);
+  const h0 = viewer.camera.heading;
+  await new Promise((res) => viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(target, 1), {
+    offset: new Cesium.HeadingPitchRange(h0, Cesium.Math.toRadians(pitch), jarak),
+    duration: 2.2, easingFunction: Cesium.EasingFunction.QUADRATIC_IN_OUT, complete: res, cancel: res }));
+  if (!STATE.tur) return;
+  const hMulai = viewer.camera.heading, t0 = performance.now();
   await new Promise((res) => {
     const langkah = () => {
       if (!STATE.tur) return res();
       const f = Math.min(1, (performance.now() - t0) / (detik * 1000));
-      viewer.camera.lookAt(target, new Cesium.HeadingPitchRange(h0 + Cesium.Math.toRadians(derajat * f), Cesium.Math.toRadians(-28), jarak));
-      viewer.scene.requestRender();
+      // gabungan linear + ease agar tidak berhenti total di awal/akhir tetapi tetap lembut
+      const g = 0.35 * f + 0.65 * halus(f);
+      viewer.camera.lookAt(target, new Cesium.HeadingPitchRange(hMulai + Cesium.Math.toRadians(derajat * g), Cesium.Math.toRadians(pitch), jarak));
       if (f < 1) requestAnimationFrame(langkah); else res();
     };
     langkah();
   });
   viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
 }
-async function animasiSlider(id, dari, ke, langkah, jedaMs) {
+// Animasi nilai slider berbasis frame (bukan lompatan diskret); event input dibatasi ±20x/detik
+function animasiNilai(id, dari, ke, detik) {
+  const el = $(id), t0 = performance.now();
+  let terakhir = 0;
+  return new Promise((res) => {
+    const langkah = (t) => {
+      if (!STATE.tur) return res();
+      const f = Math.min(1, (t - t0) / (detik * 1000));
+      el.value = dari + (ke - dari) * halus(f);
+      if (t - terakhir > 50 || f === 1) { terakhir = t; el.dispatchEvent(new Event("input")); }
+      if (f < 1) requestAnimationFrame(langkah); else res();
+    };
+    requestAnimationFrame(langkah);
+  });
+}
+// Layer imagery muncul/hilang dengan efek pudar (fade) alih-alih langsung "pop"
+function layerImagery(id) {
+  return { lyOrtho, lyHillshade: typeof lyHill !== "undefined" ? lyHill : null, lyDensitas: OVERLAY.kerapatan_pc,
+    lyVoid: OVERLAY.void_data, lyLereng: OVERLAY.lereng_curam }[id] || null;
+}
+function pudar(id, on, ms = 900) {
   const el = $(id);
-  for (let i = 0; i <= langkah && STATE.tur; i++) {
-    el.value = dari + (ke - dari) * (i / langkah);
-    el.dispatchEvent(new Event("input"));
-    await tunggu(jedaMs);
+  if (!el || el.disabled || el.checked === on) return;
+  const ly = layerImagery(id);
+  if (!ly) return setCek(id, on);
+  const alphaPenuh = ly._alphaPenuh ?? (ly._alphaPenuh = id === "lyOrtho" ? Number($("alphaOrtho").value) : ly.alpha);
+  if (on) { ly.alpha = 0; setCek(id, true); }
+  const a0 = ly.alpha, a1 = on ? alphaPenuh : 0, t0 = performance.now();
+  const langkah = (t) => {
+    const f = Math.min(1, (t - t0) / ms);
+    ly.alpha = a0 + (a1 - a0) * halus(f);
+    if (f < 1) requestAnimationFrame(langkah);
+    else if (!on) { setCek(id, false); ly.alpha = alphaPenuh; }
+  };
+  requestAnimationFrame(langkah);
+}
+// Muat overlay & point cloud di awal tur agar tidak ada jeda unduh di tengah presentasi
+async function pramuatTur() {
+  for (const nama of ["kerapatan_pc", "void_data", "lereng_curam"]) {
+    if (!OVERLAY[nama] && OVERLAY_INFO[nama]) {
+      const { b, alpha } = OVERLAY_INFO[nama];
+      try {
+        const prov = await Cesium.SingleTileImageryProvider.fromUrl(`data/${nama}.png`,
+          { rectangle: Cesium.Rectangle.fromDegrees(b.west, b.south, b.east, b.north) });
+        OVERLAY[nama] = viewer.imageryLayers.add(new Cesium.ImageryLayer(prov, { alpha, show: false }));
+      } catch (e) { console.warn("pramuat", nama, e); }
+    }
   }
+  if (pcTileset) { pcTileset.preloadWhenHidden = true; pcTileset.preloadFlightDestinations = true; }
+  viewer.scene.globe.tileCacheSize = 1000;     // simpan lebih banyak tile agar kembali ke lokasi lama tidak memuat ulang
+  viewer.scene.globe.preloadAncestors = true;
 }
 function caption(judul, teks, i, n) {
-  $("turJudul").textContent = judul;
-  $("turTeks").innerHTML = teks;
-  $("turLangkah").textContent = `${i} / ${n}`;
+  const box = $("tur");
+  box.classList.add("ganti");
+  setTimeout(() => {
+    $("turJudul").textContent = judul;
+    $("turTeks").innerHTML = teks;
+    $("turLangkah").textContent = `${i} / ${n}`;
+    box.classList.remove("ganti");
+  }, 220);
   $("turBar").style.width = `${(i / n) * 100}%`;
 }
 function resetTampilan() {
@@ -979,20 +1065,20 @@ const LANGKAH_TUR = [
     await terbang((w + e) / 2, s - 0.02, 2000, 0, -38, 4); await tunggu(3500);
   }],
   ["1 · Data point cloud", "Point cloud hasil pengolahan (Cesium 3D Tiles) dengan <b>warna RGB asli</b>. Kerapatan rata-rata 63,7 titik/m².", async () => {
-    setCek("lyOrtho", false); setCek("lyBangunan", false); setCek("lyPC", true); gayaPC("rgb");
+    gayaPC("rgb"); setCek("lyPC", true); pudar("lyOrtho", false); setCek("lyBangunan", false);
     const b = pusatBangunan("BLD-018");
-    await terbang(b.pusat[0] - 0.004, b.pusat[1] - 0.005, 420, 30, -25, 4); await tunggu(4000);
+    await terbang(b.pusat[0] - 0.004, b.pusat[1] - 0.005, 420, 30, -25, 5); await tunggu(3000);
   }],
   ["2 · Klasifikasi point cloud", "Filter noise (ELM + statistical outlier) dan klasifikasi ground dengan <b>SMRF</b>: <span style='color:#bcaaa4'>ground 43,8%</span>, <span style='color:#4fc3f7'>non-ground 53,9%</span>, <span style='color:#ff1744'>noise 2,3%</span>.", async () => {
     gayaPC("kelas"); await orbit("BLD-018", 380, 60, 7);
   }],
   ["3 · Terrain DTM, hillshade & kontur", "DTM 0,5 m dari titik ground menjadi <b>terrain 3D</b> Cesium (koreksi geoid otomatis ±53,5 m), dilengkapi hillshade & kontur 10 m.", async () => {
-    setCek("lyPC", false); setCek("lyHillshade", true); setCek("lyKontur", true);
+    setCek("lyPC", false); pudar("lyHillshade", true); setCek("lyKontur", true);
     const [w, s, e] = STATE.info.bbox;
     await terbang((w + e) / 2 + 0.004, s - 0.012, 1300, 340, -30, 4); await tunggu(4500);
   }],
   ["4 · Model bangunan LOD1", "40 footprint diekstraksi otomatis dari nDSM + indeks vegetasi ortho, diekstrusi menjadi <b>LOD1</b> beratribut (ID, tinggi, jenis, luas, lantai).", async () => {
-    setCek("lyHillshade", false); setCek("lyKontur", false); setCek("lyOrtho", true); setCek("lyBangunan", true); setLod("lod1");
+    pudar("lyHillshade", false); setCek("lyKontur", false); pudar("lyOrtho", true); setCek("lyBangunan", true); setLod("lod1");
     await orbit("BLD-018", 420, 50, 6);
   }],
   ["5 · Model bangunan LOD2", "Rekonstruksi atap <b>model-driven</b> (datar, bertingkat, shed, pelana, limasan). RMSE terhadap DSM turun <b>2,50 → 1,25 m</b>; diekspor ke CityJSON.", async () => {
@@ -1009,15 +1095,24 @@ const LANGKAH_TUR = [
   ["7 · Visualisasi temporal", "Timeline 72 jam (24 jam lalu → 48 jam ke depan): indikator 3D, kartu & grafik ikut berubah setiap jam.", async () => {
     setCek("lyAqi", false); $("dockBawah").classList.remove("folded");
     const max = Number($("sliderWaktu").max);
-    for (let i = 0; i <= max && STATE.tur; i += 2) { setWaktu(i); await tunggu(160); }
-    setWaktu(null); await tunggu(800);
+    await new Promise((res) => {           // jalan per jam, ±9 detik, berbasis frame
+      const t0 = performance.now(); let akhir = -1;
+      const langkah = (t) => {
+        if (!STATE.tur) return res();
+        const i = Math.min(max, Math.floor(((t - t0) / 9000) * (max + 1)));
+        if (i !== akhir) { akhir = i; setWaktu(i); }
+        if (i < max) requestAnimationFrame(langkah); else res();
+      };
+      requestAnimationFrame(langkah);
+    });
+    await tunggu(600); setWaktu(null); await tunggu(800);
   }],
   ["8 · Simulasi genangan", "Model bathtub dari kurva hipsometri DTM: muka air dinaikkan, bangunan terdampak berubah <b>biru</b>. Hujan ekstrem 200 mm hanya mencapai 8,4 m MSL — KIPP aman.", async () => {
     $("dockKanan").classList.add("folded"); klikTab("tAnalisis");
     document.querySelector('#segGenangan [data-mode="manual"]').click(); setCek("genanganOn", true);
     const [w, s, e] = STATE.info.bbox;
     await terbang((w + e) / 2 - 0.003, s - 0.014, 1250, 10, -32, 3);
-    await animasiSlider("mukaAir", Math.ceil(STATE.hips.z_p01), 26, 44, 140); await tunggu(2500);
+    await animasiNilai("mukaAir", Math.ceil(STATE.hips.z_p01), 26, 7); await tunggu(2500);
   }],
   ["9 · Risiko longsor", "Kerentanan lereng di sekitar tiap bangunan × hujan 24 jam. Skenario 100 mm: <b>10 bangunan Siaga</b>, 24 Waspada.", async () => {
     setCek("genanganOn", false); document.querySelector('#segGenangan [data-mode="hujan"]').click();
@@ -1028,13 +1123,14 @@ const LANGKAH_TUR = [
     await tunggu(2500); viewer.selectedEntity = t.e; await tunggu(3500); viewer.selectedEntity = undefined;
   }],
   ["10 · Evaluasi kualitas data", "Peta kerapatan point cloud (jalur terbang terlihat) dan <span style='color:#ff1744'>area tanpa data</span> ±4% AOI — dasar evaluasi keterbatasan model.", async () => {
-    setCek("longsorOn", false); setCek("lyLereng", false); $("hujanLongsor").value = "f24"; $("hujanLongsor").dispatchEvent(new Event("change"));
-    klikTab("tData"); setCek("lyOrtho", false); setCek("lyDensitas", true); setCek("lyVoid", true);
+    setCek("longsorOn", false); pudar("lyLereng", false); $("hujanLongsor").value = "f24"; $("hujanLongsor").dispatchEvent(new Event("change"));
+    klikTab("tData"); pudar("lyOrtho", false); pudar("lyDensitas", true); pudar("lyVoid", true);
     const [w, s, e] = STATE.info.bbox;
     await terbang((w + e) / 2, s - 0.008, 2600, 0, -60, 3); await tunggu(5000);
   }],
   ["Digital Twin KIPP IKN", "Data statis → model 3D → data dinamis → analisis untuk <b>pengambilan keputusan</b>. Terima kasih!", async () => {
-    resetTampilan(); klikTab("tLayer"); $("dockKanan").classList.remove("folded");
+    pudar("lyDensitas", false); pudar("lyVoid", false); pudar("lyOrtho", true);
+    await tunggu(950); resetTampilan(); klikTab("tLayer"); $("dockKanan").classList.remove("folded");
     const [w, s, e] = STATE.info.bbox;
     await terbang((w + e) / 2, s - 0.02, 2000, 0, -38, 4); await tunggu(3000);
   }],
@@ -1046,6 +1142,7 @@ async function mulaiTur() {
   $("btnTur").innerHTML = "&#9632; Stop";
   $("tur").classList.remove("hidden");
   renderKontinu(true);
+  await pramuatTur();
   const n = LANGKAH_TUR.length;
   for (let i = 0; i < n && STATE.tur; i++) {
     const [judul, teks, aksi] = LANGKAH_TUR[i];
@@ -1059,6 +1156,8 @@ function hentikanTur() {
   viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
   $("btnTur").innerHTML = "&#9654; Tur";
   $("tur").classList.add("hidden");
+  viewer.scene.globe.tileCacheSize = 300;
+  if (pcTileset) pcTileset.preloadWhenHidden = false;
   renderKontinu(!!STATE.genangan?.aktif);
 }
 
