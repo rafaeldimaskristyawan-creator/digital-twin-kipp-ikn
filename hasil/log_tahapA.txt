@@ -1,0 +1,45 @@
+[21:41:42] === Tahap A mulai | DECIM=8 RES=0.5 m RES_ORTHO=0.1 m ===
+[21:41:42]   > C:\PROGRA~1\QGIS33~1.9\bin\pdal.EXE --version
+[21:41:43] PDAL: -------------------------------------------------------------------------------- | GDAL 3.9.1
+[21:41:43] 1. Info header point cloud mentah
+[21:41:43]   > C:\PROGRA~1\QGIS33~1.9\bin\pdal.EXE info --summary C:/Users/Lenovo/Downloads/finpro digital twin/KIPP IKN_CROP_AOI_RESAMPLE 25CM-002.laz
+[21:41:44] 2. Decimation 1 dari 8 titik (streaming)
+[21:41:44]   > C:\PROGRA~1\QGIS33~1.9\bin\pdal.EXE pipeline C:/Users/Lenovo/Downloads/finpro digital twin/hasil/_sementara/pipeline_1_decimation.json
+[21:46:36]   selesai 1_decimation dalam 4.9 menit
+[21:46:36] 3. Filter noise (ELM + statistical outlier), klasifikasi ground (SMRF), DTM & DSM
+[21:46:36]   > C:\PROGRA~1\QGIS33~1.9\bin\pdal.EXE pipeline C:/Users/Lenovo/Downloads/finpro digital twin/hasil/_sementara/pipeline_2_ground_dtm_dsm.json
+[21:56:32]   selesai 2_ground_dtm_dsm dalam 9.9 menit
+[21:56:32]    statistik kelas titik
+[21:56:32]   > C:\PROGRA~1\QGIS33~1.9\bin\pdal.EXE info C:/Users/Lenovo/Downloads/finpro digital twin/hasil/pointcloud_terklasifikasi.laz --stats --dimensions Classification,Z --filters.stats.enumerate=Classification
+[21:57:24] 4. Isi celah kecil & potong ke AOI -> DTM.tif, DSM.tif
+[21:58:31] 5. nDSM = DSM - DTM (tinggi objek di atas tanah)
+[21:58:44] 6. Hillshade, slope, kontur
+[21:59:16] 7. Orthophoto ECW -> GeoTIFF 0.1 m (COG, JPEG)
+[21:59:16]   ECW: 57868 x 67122 px, 3 band
+[22:02:31] 8. Ringkasan
+[22:02:32]   DTM.tif: 5902x6846 px, min=-0.60 max=93.07 mean=27.94
+[22:02:34]   DSM.tif: 5902x6846 px, min=-0.56 max=142.47 mean=32.18
+[22:02:35]   nDSM.tif: 5902x6846 px, min=0.00 max=101.77 mean=4.34
+[22:02:35] === Tahap A selesai. Folder hasil\_sementara boleh dihapus kalau ruang disk sempit. ===
+[22:15:00] === Tahap A mulai | DECIM=8 RES=0.5 m RES_ORTHO=0.1 m SMRF window=60.0 slope=0.2 ===
+[22:15:00]   > C:\PROGRA~1\QGIS33~1.9\bin\pdal.EXE --version
+[22:15:00] PDAL: -------------------------------------------------------------------------------- | GDAL 3.9.1
+[22:15:00] 1. Info header point cloud mentah
+[22:15:00]   (lewati, sudah ada: info_laz_mentah.json)
+[22:15:00] 2. Decimation 1 dari 8 titik (streaming)
+[22:15:00]   (lewati, sudah ada: pc_decim8.laz)
+[22:15:00] 3. Filter noise (ELM + statistical outlier), klasifikasi ground (SMRF), DTM & DSM
+[22:15:00]   > C:\PROGRA~1\QGIS33~1.9\bin\pdal.EXE pipeline C:/Users/Lenovo/Downloads/finpro digital twin/hasil/_sementara/pipeline_2_ground_dtm_dsm.json
+[22:25:02]   selesai 2_ground_dtm_dsm dalam 10.0 menit
+[22:25:02]    statistik kelas titik
+[22:25:02]   > C:\PROGRA~1\QGIS33~1.9\bin\pdal.EXE info C:/Users/Lenovo/Downloads/finpro digital twin/hasil/pointcloud_terklasifikasi.laz --stats --dimensions Classification,Z --filters.stats.enumerate=Classification
+[22:25:38] 4. Isi celah kecil & potong ke AOI -> DTM_05m.tif, DSM_05m.tif
+[22:26:23] 5. nDSM = DSM - DTM (tinggi objek di atas tanah)
+[22:26:30] 6. Hillshade, slope, kontur
+[22:26:40] 7. Orthophoto ECW -> GeoTIFF 0.1 m (COG, JPEG)
+[22:26:40]   (lewati, sudah ada: ortho_10cm.tif)
+[22:26:40] 8. Ringkasan
+[22:26:41]   DTM_05m.tif: 5902x6846 px, min=-0.60 max=95.39 mean=27.89
+[22:26:42]   DSM_05m.tif: 5902x6846 px, min=-0.56 max=142.47 mean=32.18
+[22:26:43]   nDSM_05m.tif: 5902x6846 px, min=0.00 max=108.69 mean=4.39
+[22:26:43] === Tahap A selesai. Folder hasil\_sementara boleh dihapus kalau ruang disk sempit. ===

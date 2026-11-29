@@ -1,0 +1,39 @@
+{
+  "file_size": 546841784,
+  "filename": "C:/Users/Lenovo/Downloads/finpro digital twin/hasil/pointcloud_terklasifikasi.laz",
+  "now": "2026-11-29T22:25:38+0700",
+  "pdal_version": "2.6.3 (git-version: b5523a)",
+  "reader": "readers.las",
+  "stats":
+  {
+    "statistic":
+    [
+      {
+        "average": 33.54761191,
+        "count": 45585916,
+        "maximum": 185.54,
+        "minimum": -0.67,
+        "name": "Z",
+        "position": 0,
+        "stddev": 14.61164871,
+        "variance": 213.5002781
+      },
+      {
+        "average": 1.574759406,
+        "count": 45585916,
+        "maximum": 7,
+        "minimum": 1,
+        "name": "Classification",
+        "position": 1,
+        "stddev": 0.9632495885,
+        "values":
+        [
+          1,
+          2,
+          7
+        ],
+        "variance": 0.9278497698
+      }
+    ]
+  }
+}

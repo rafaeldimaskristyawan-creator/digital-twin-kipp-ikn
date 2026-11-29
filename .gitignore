@@ -1,0 +1,22 @@
+# ---- data besar: TIDAK masuk repo (disimpan di Google Drive & Cesium ion) ----
+*.laz
+*.las
+*.ecw
+*.eww
+*.zip
+data_mentah/
+hasil/_sementara/
+hasil/_lama_smrf18/
+hasil/*.tif
+hasil/*.aux.xml
+hasil/kontur_2m.gpkg
+hasil/bangunan_footprint_semua.gpkg
+hasil/konsol_*.txt
+web/data/*.aux.xml
+
+# ---- sistem ----
+__pycache__/
+*.pyc
+desktop.ini
+Thumbs.db
+.DS_Store

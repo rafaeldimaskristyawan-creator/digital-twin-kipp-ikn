@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Digital Twin KIPP IKN</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.123/Build/Cesium/Cesium.js"></script>
+  <link href="https://cesium.com/downloads/cesiumjs/releases/1.123/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
+  <link href="style.css?v=23" rel="stylesheet" />
+</head>
+<body>
+  <div id="cesiumContainer"></div>
+
+  <!-- ===================== TOP BAR ===================== -->
+  <header id="topbar" class="glass">
+    <div class="brand">
+      <div class="logo">DT</div>
+      <div>
+        <div class="brand-title">Digital Twin KIPP IKN</div>
+        <div class="brand-sub">Kawasan Inti Pusat Pemerintahan · Ibu Kota Nusantara</div>
+      </div>
+    </div>
+    <div class="top-mid">
+      <span class="live"><i></i>LIVE</span>
+      <span id="jamWita">--:--:--</span> <span class="muted">WITA</span>
+    </div>
+    <div class="top-right">
+      <button id="btnAlert" class="chip chip-ok" title="Peringatan dini">&#9888; <span id="jmlAlert">0</span> peringatan</button>
+      <button id="btnFoto" class="icon-btn" title="Simpan tangkapan layar (PNG)">&#128247;</button>
+      <button id="btnHome" class="icon-btn" title="Kembali ke AOI">&#8962;</button>
+    </div>
+  </header>
+  <div id="statusIon" class="status"></div>
+
+  <!-- ===================== PANEL KIRI ===================== -->
+  <aside id="dockKiri" class="dock glass">
+    <div class="dock-head">
+      <nav class="tabs">
+        <button class="tab active" data-tab="tLayer">Layer</button>
+        <button class="tab" data-tab="tBangunan">Bangunan</button>
+        <button class="tab" data-tab="tAnalisis">Analisis</button>
+        <button class="tab" data-tab="tData">Data</button>
+      </nav>
+      <button class="collapse" data-target="dockKiri" title="Lipat panel">&#8249;</button>
+    </div>
+    <div class="dock-body">
+      <!-- TAB LAYER -->
+      <section id="tLayer" class="tabpane active">
+        <div class="group-title">Peta dasar</div>
+        <div class="seg" id="segBase">
+          <button data-base="satelit" class="active">Satelit</button>
+          <button data-base="osm">OSM</button>
+          <button data-base="gelap">Gelap</button>
+        </div>
+        <div class="group-title">Data hasil pengolahan</div>
+        <label class="sw"><input type="checkbox" id="lyOrtho" checked /><span></span>Orthophoto 10 cm</label>
+        <label class="sw"><input type="checkbox" id="lyHillshade" /><span></span>Hillshade DTM</label>
+        <label class="sw"><input type="checkbox" id="lyTerrain" checked /><span></span>Terrain 3D (DTM 0,5 m)</label>
+        <label class="sw"><input type="checkbox" id="lyBangunan" checked /><span></span>Bangunan LOD1 <em id="nBangunan">0</em></label>
+        <label class="sw"><input type="checkbox" id="lyKontur" /><span></span>Kontur 10 m</label>
+        <label class="sw"><input type="checkbox" id="lyPC" /><span></span>Point cloud 3D (terklasifikasi)</label>
+        <div class="seg hidden" id="segPC">
+          <button data-pc="kelas" class="active">Kelas</button>
+          <button data-pc="rgb">RGB asli</button>
+          <button data-pc="tinggi">Elevasi</button>
+        </div>
+        <label class="sw"><input type="checkbox" id="lyLereng" /><span></span>Lereng curam (&gt;15&deg;)</label>
+        <label class="sw"><input type="checkbox" id="lyAoi" checked /><span></span>Batas AOI</label>
+        <div class="group-title">Data dinamis (API)</div>
+        <label class="sw"><input type="checkbox" id="lyIndikator" checked /><span></span>Stasiun virtual &amp; panah angin</label>
+        <label class="sw"><input type="checkbox" id="lyAqi" /><span></span>Kubah kualitas udara</label>
+        <label class="sw" id="lblTraffic"><input type="checkbox" id="lyTraffic" checked /><span></span>Lalu lintas (TomTom)</label>
+        <div class="group-title">Performa</div>
+        <label class="sw"><input type="checkbox" id="grafisTinggi" /><span></span>Grafis tinggi (untuk laptop kuat)</label>
+        <div class="group-title">Transparansi ortho</div>
+        <input type="range" id="alphaOrtho" min="0" max="1" step="0.05" value="1" />
+      </section>
+
+      <!-- TAB BANGUNAN -->
+      <section id="tBangunan" class="tabpane">
+        <div class="group-title">Mode warna</div>
+        <div class="seg" id="segWarna">
+          <button data-warna="jenis" class="active">Jenis</button>
+          <button data-warna="tinggi">Tinggi</button>
+          <button data-warna="lantai">Lantai</button>
+          <button data-warna="longsor">Longsor</button>
+        </div>
+        <div id="legendaBangunan" class="legenda"></div>
+        <div class="group-title">Filter tinggi minimum <b id="valMinTinggi" class="val">0 m</b></div>
+        <input type="range" id="minTinggi" min="0" max="50" step="1" value="0" />
+        <div class="stat-grid" id="statBangunan"></div>
+        <div class="group-title">Histogram tinggi bangunan</div>
+        <canvas id="histTinggi" height="90"></canvas>
+        <div class="group-title">Cari bangunan</div>
+        <input type="text" id="cariBangunan" placeholder="mis. BLD-014" class="input" />
+      </section>
+
+      <!-- TAB ANALISIS -->
+      <section id="tAnalisis" class="tabpane">
+        <div class="card-flat">
+          <div class="card-title">&#127754; Simulasi genangan <span class="pill">bathtub</span></div>
+          <label class="sw"><input type="checkbox" id="genanganOn" /><span></span>Tampilkan genangan</label>
+          <div class="seg" id="segGenangan">
+            <button data-mode="hujan" class="active">Skenario hujan</button>
+            <button data-mode="manual">Muka air manual</button>
+          </div>
+          <div id="boxHujan">
+            <label class="lbl">Sumber curah hujan</label>
+            <select id="skenarioHujan" class="input">
+              <option value="timeline">Prakiraan Open-Meteo (akumulasi s.d. jam timeline)</option>
+              <option value="f24">Prakiraan 24 jam ke depan</option>
+              <option value="f48">Prakiraan 48 jam ke depan</option>
+              <option value="100">Ekstrem 100 mm</option>
+              <option value="200">Ekstrem 200 mm</option>
+              <option value="kustom">Kustom</option>
+            </select>
+            <div id="boxKustom" class="hidden">
+              <label class="lbl">Curah hujan kustom <b id="valKustom" class="val">150 mm</b></label>
+              <input type="range" id="hujanKustom" min="10" max="500" step="10" value="150" />
+            </div>
+            <label class="lbl">Koefisien limpasan C <b id="valC" class="val">0,70</b></label>
+            <input type="range" id="koefC" min="0.2" max="0.95" step="0.05" value="0.7" />
+          </div>
+          <div id="boxManual" class="hidden">
+            <label class="lbl">Muka air <b id="valMuka" class="val">-</b></label>
+            <input type="range" id="mukaAir" min="0" max="40" step="0.1" value="6" />
+          </div>
+          <div class="stat-grid" id="hasilGenangan"></div>
+          <div class="group-title">Bangunan terdampak</div>
+          <div id="daftarTerdampak" class="list"></div>
+          <p class="note">*Hujan pemicu = curah hujan (dengan koefisien C terpilih) yang membuat genangan mencapai dasar bangunan terendah. Model bathtub: limpasan (P &times; C &times; luas AOI) mengisi DTM dari muka air normal (persentil 1 elevasi) ke atas, tanpa drainase. Untuk skrining risiko, bukan prediksi banjir.</p>
+        </div>
+        <div class="card-flat">
+          <div class="card-title">&#9968;&#65039; Risiko longsor <span class="pill">lereng &times; hujan</span></div>
+          <label class="sw"><input type="checkbox" id="longsorOn" /><span></span>Tampilkan status risiko pada bangunan</label>
+          <label class="lbl">Pemicu hujan 24 jam</label>
+          <select id="hujanLongsor" class="input">
+            <option value="f24">Prakiraan Open-Meteo 24 jam ke depan</option>
+            <option value="50">Skenario 50 mm (waspada)</option>
+            <option value="100">Skenario 100 mm (siaga)</option>
+            <option value="150">Skenario 150 mm</option>
+          </select>
+          <div class="stat-grid" id="hasilLongsor"></div>
+          <div class="legenda" id="legendaLongsor"></div>
+          <div class="group-title">Bangunan dengan kerentanan lereng sedang-tinggi</div>
+          <div id="daftarLongsor" class="list"></div>
+          <p class="note">Kerentanan dari kemiringan lereng DTM 0,5 m dalam cincin 30 m di sekitar bangunan (P90 lereng &amp; % area &gt;30&deg;). Status = kerentanan &times; tingkat hujan 24 jam (&lt;50 normal, 50&ndash;99 waspada, &ge;100 mm siaga). Indikatif, bukan kajian geoteknik.</p>
+        </div>
+        <div class="card-flat">
+          <div class="card-title">&#9728;&#65039; Bayangan matahari</div>
+          <label class="sw"><input type="checkbox" id="bayangan" /><span></span>Aktifkan bayangan</label>
+          <label class="lbl">Jam (WITA) <b id="valJam" class="val">12:00</b></label>
+          <input type="range" id="jam" min="6" max="18" step="0.25" value="12" />
+        </div>
+      </section>
+
+      <!-- TAB DATA / KUALITAS -->
+      <section id="tData" class="tabpane">
+        <div class="group-title">Overlay kualitas data</div>
+        <label class="sw"><input type="checkbox" id="lyDensitas" /><span></span>Kerapatan point cloud (titik/m&sup2;)</label>
+        <div id="legendaDensitas" class="ramp hidden"><i></i><span>0</span><span>50</span><span>100+</span></div>
+        <label class="sw"><input type="checkbox" id="lyVoid" /><span></span>Area tanpa data point cloud</label>
+        <div id="kartuKualitas"></div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- ===================== PANEL KANAN ===================== -->
+  <aside id="dockKanan" class="dock glass">
+    <div class="dock-head">
+      <div class="dock-title">Kondisi lingkungan <span id="modeWaktu" class="pill">terkini</span></div>
+      <button class="collapse" data-target="dockKanan" title="Lipat panel">&#8250;</button>
+    </div>
+    <div class="dock-body">
+      <div id="kartuAlert" class="card alert-card hidden"></div>
+      <div id="kartuCuaca" class="card"></div>
+      <div id="kartuUdara" class="card"></div>
+      <div id="kartuTraffic" class="card hidden"></div>
+      <div class="card meta">
+        <div><span class="muted">Diperbarui</span> <b id="waktuUpdate">-</b></div>
+        <div><span class="muted">Berikutnya</span> <b id="hitungMundur">-</b></div>
+        <div><span class="muted">Jumlah pembaruan</span> <b id="jmlUpdate">0</b></div>
+        <div class="progress"><i id="barRefresh"></i></div>
+        <button id="btnRefresh" class="btn">&#8635; Perbarui sekarang</button>
+        <div class="sumber" id="sumberApi">Open-Meteo Forecast API · Open-Meteo Air Quality API</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ===================== TIMELINE ===================== -->
+  <section id="dockBawah" class="glass">
+    <div class="tl-head">
+      <button id="btnPlay" class="icon-btn" title="Putar animasi 72 jam">&#9654;</button>
+      <div class="tl-title">Timeline 72 jam <span class="muted">(24 jam lalu → 48 jam ke depan)</span></div>
+      <span id="labelWaktu" class="tl-time"></span>
+      <div class="tl-legend">
+        <span><i style="background:#ff8a65"></i>Suhu</span>
+        <span><i style="background:#4fc3f7"></i>Hujan</span>
+        <span><i style="background:#ce93d8"></i>PM2.5</span>
+      </div>
+      <button id="btnSekarang" class="btn btn-sm">Sekarang</button>
+      <button class="collapse" data-target="dockBawah" title="Lipat timeline">&#8964;</button>
+    </div>
+    <div class="tl-body">
+      <canvas id="grafik" height="110"></canvas>
+      <input type="range" id="sliderWaktu" min="0" max="71" value="24" />
+    </div>
+  </section>
+
+  <div id="tooltip" class="tooltip hidden"></div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="config.js?v=23"></script>
+  <script src="app.js?v=23"></script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+{
+ "point_cloud_mentah": {
+  "jumlah_titik": 364687326,
+  "crs": "WGS 84 / UTM 50S (EPSG:32750)",
+  "referensi_tinggi": "tidak tercantum di header (perlu konfirmasi)",
+  "rata2_titik_per_m2": 63.7,
+  "median_titik_per_m2": 43.3,
+  "p05_titik_per_m2": 5.1,
+  "p95_titik_per_m2": 173.2,
+  "luas_aoi_ha": 571.97,
+  "luas_tanpa_data_ha": 22.85,
+  "persen_tanpa_data": 3.99,
+  "persen_sel_kurang_4_titik": 4.98,
+  "titik_per_m2_teoritis": 63.8,
+  "metode_kerapatan": "estimasi: titik sampel decimasi 1/8 dalam radius 1,41 m x 8 / luas lingkaran (titik per m2)"
+ },
+ "point_cloud_terklasifikasi": {
+  "decimasi": "1 dari 8 titik",
+  "jumlah_titik": 45585916,
+  "jumlah_per_kelas": {
+   "Non-ground (tak terklasifikasi)": 24577512,
+   "Ground": 19969898,
+   "Noise": 1038506
+  },
+  "persen_per_kelas": {
+   "Non-ground (tak terklasifikasi)": 53.91,
+   "Ground": 43.81,
+   "Noise": 2.28
+  }
+ },
+ "raster": {
+  "DTM": {
+   "min": -0.6,
+   "maks": 95.39,
+   "rata2": 27.89,
+   "std": 12.07,
+   "resolusi_m": 0.5
+  },
+  "DSM": {
+   "min": -0.56,
+   "maks": 142.47,
+   "rata2": 32.18,
+   "std": 14.28,
+   "resolusi_m": 0.5
+  },
+  "nDSM": {
+   "min": 0.0,
+   "maks": 108.69,
+   "rata2": 4.39,
+   "std": 7.68,
+   "resolusi_m": 0.5
+  }
+ },
+ "lereng_luas_ha": {
+  "0-15": 352.66,
+  "15-25": 107.32,
+  "25-35": 62.51,
+  ">35": 40.01
+ },
+ "longsor_ringkas": {
+  "Rendah": 6,
+  "Sedang": 24,
+  "Tinggi": 10
+ },
+ "overlay_wgs84": {
+  "lereng_curam": {
+   "west": 116.69593269803744,
+   "north": -0.9571208501049372,
+   "east": 116.72245726093826,
+   "south": -0.9880932393697285
+  },
+  "kerapatan_pc": {
+   "west": 116.69593233849075,
+   "north": -0.9571121195633742,
+   "east": 116.72246591936788,
+   "south": -0.9880935261366722
+  },
+  "void_data": {
+   "west": 116.69593233849075,
+   "north": -0.9571121195633742,
+   "east": 116.72246591936788,
+   "south": -0.9880935261366722
+  }
+ }
+}

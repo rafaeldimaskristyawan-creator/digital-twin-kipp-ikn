@@ -1,0 +1,62 @@
+{
+  "pipeline": [
+    {
+      "type": "readers.las",
+      "filename": "C:/Users/Lenovo/Downloads/finpro digital twin/hasil/_sementara/pc_decim8.laz"
+    },
+    {
+      "type": "filters.assign",
+      "value": "Classification = 1"
+    },
+    {
+      "type": "filters.elm",
+      "cell": 10.0,
+      "threshold": 1.0
+    },
+    {
+      "type": "filters.outlier",
+      "method": "statistical",
+      "mean_k": 12,
+      "multiplier": 2.5
+    },
+    {
+      "type": "filters.smrf",
+      "ignore": "Classification[7:7]",
+      "slope": 0.2,
+      "window": 60.0,
+      "threshold": 0.5,
+      "scalar": 1.25
+    },
+    {
+      "type": "writers.las",
+      "filename": "C:/Users/Lenovo/Downloads/finpro digital twin/hasil/pointcloud_terklasifikasi.laz",
+      "a_srs": "EPSG:32750"
+    },
+    {
+      "type": "writers.gdal",
+      "resolution": 0.5,
+      "data_type": "float32",
+      "nodata": -9999.0,
+      "gdaldriver": "GTiff",
+      "override_srs": "EPSG:32750",
+      "gdalopts": "COMPRESS=DEFLATE,TILED=YES",
+      "filename": "C:/Users/Lenovo/Downloads/finpro digital twin/hasil/_sementara/dtm_raw.tif",
+      "output_type": "idw",
+      "window_size": 6,
+      "where": "Classification == 2"
+    },
+    {
+      "type": "writers.gdal",
+      "resolution": 0.5,
+      "data_type": "float32",
+      "nodata": -9999.0,
+      "gdaldriver": "GTiff",
+      "override_srs": "EPSG:32750",
+      "gdalopts": "COMPRESS=DEFLATE,TILED=YES",
+      "filename": "C:/Users/Lenovo/Downloads/finpro digital twin/hasil/_sementara/dsm_raw.tif",
+      "output_type": "max",
+      "window_size": 2,
+      "where": "Classification != 7"
+    }
+  ]
+}

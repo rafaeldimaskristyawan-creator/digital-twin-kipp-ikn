@@ -1,0 +1,19 @@
+{
+  "pipeline": [
+    {
+      "type": "readers.las",
+      "filename": "C:/Users/Lenovo/Downloads/finpro digital twin/hasil/_sementara/pc_decim8.laz"
+    },
+    {
+      "type": "writers.gdal",
+      "filename": "C:/Users/Lenovo/Downloads/finpro digital twin/hasil/kerapatan_pc_1m.tif",
+      "resolution": 1.0,
+      "output_type": "count",
+      "data_type": "float32",
+      "nodata": -1,
+      "override_srs": "EPSG:32750",
+      "gdalopts": "COMPRESS=DEFLATE,TILED=YES",
+      "bounds": "([466169.720,469120.975],[9890784.755,9894207.983])"
+    }
+  ]
+}

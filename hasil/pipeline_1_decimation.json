@@ -1,0 +1,17 @@
+{
+  "pipeline": [
+    {
+      "type": "readers.las",
+      "filename": "C:/Users/Lenovo/Downloads/finpro digital twin/KIPP IKN_CROP_AOI_RESAMPLE 25CM-002.laz"
+    },
+    {
+      "type": "filters.decimation",
+      "step": 8
+    },
+    {
+      "type": "writers.las",
+      "filename": "C:/Users/Lenovo/Downloads/finpro digital twin/hasil/_sementara/pc_decim8.laz",
+      "a_srs": "EPSG:32750"
+    }
+  ]
+}

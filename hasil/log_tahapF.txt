@@ -1,0 +1,37 @@
+[23:25:44] === Tahap F mulai ===
+[23:25:44] 1. Overlay kelas lereng (resampel 1 m)
+[23:25:46]    luas per kelas lereng (ha): {'0-15': 352.66, '15-25': 107.32, '25-35': 62.51, '>35': 40.01}
+[23:25:46] 2. Kerentanan lereng per bangunan (cincin buffer 30 m)
+[23:28:37] === Tahap F mulai ===
+[23:28:37] 1. Overlay kelas lereng (resampel 1 m)
+[23:28:39]    luas per kelas lereng (ha): {'0-15': 352.66, '15-25': 107.32, '25-35': 62.51, '>35': 40.01}
+[23:28:39] 2. Kerentanan lereng per bangunan (cincin buffer 30 m)
+[23:28:42]    kerentanan bangunan: {'Rendah': 6, 'Sedang': 24, 'Tinggi': 10}
+[23:28:42] 3. Kerapatan point cloud mentah 25 cm (grid 1 m, streaming - beberapa menit)
+[23:43:13] === Tahap F mulai ===
+[23:43:13] 1. Overlay kelas lereng (resampel 1 m)
+[23:43:16]    luas per kelas lereng (ha): {'0-15': 352.66, '15-25': 107.32, '25-35': 62.51, '>35': 40.01}
+[23:43:16] 2. Kerentanan lereng per bangunan (cincin buffer 30 m)
+[23:43:18]    kerentanan bangunan: {'Rendah': 6, 'Sedang': 24, 'Tinggi': 10}
+[23:43:18] 3. Kerapatan point cloud mentah 25 cm (grid 1 m, streaming - beberapa menit)
+[23:57:32] === Tahap F mulai ===
+[23:57:32] 1. Overlay kelas lereng (resampel 1 m)
+[23:57:35]    luas per kelas lereng (ha): {'0-15': 352.66, '15-25': 107.32, '25-35': 62.51, '>35': 40.01}
+[23:57:35] 2. Kerentanan lereng per bangunan (cincin buffer 30 m)
+[23:57:37]    kerentanan bangunan: {'Rendah': 6, 'Sedang': 24, 'Tinggi': 10}
+[23:57:37] 3. Kerapatan point cloud (estimasi dari sampel decimasi 1/8 x 8, grid 1 m)
+[23:59:59]    selesai dalam 2.4 menit
+[00:00:00]    kerapatan: {'rata2_titik_per_m2': 400.4, 'median_titik_per_m2': 272.0, 'p05_titik_per_m2': 32.0, 'p95_titik_per_m2': 1088.0, 'luas_aoi_ha': 571.97, 'luas_tanpa_data_ha': 22.85, 'persen_tanpa_data': 3.99, 'persen_sel_kurang_4_titik': 3.99, 'metode_kerapatan': 'estimasi: jumlah titik sampel decimasi 1/8 per sel 1 m x 8'}
+[00:00:04] 4. Statistik klasifikasi titik & raster
+[00:01:24]    kelas: {'Non-ground (tak terklasifikasi)': 53.91, 'Ground': 43.81, 'Noise': 2.28}
+[00:01:32] === Tahap F selesai ===
+[00:05:29] === Tahap F mulai ===
+[00:05:29] 1. Overlay kelas lereng (resampel 1 m)
+[00:05:32]    luas per kelas lereng (ha): {'0-15': 352.66, '15-25': 107.32, '25-35': 62.51, '>35': 40.01}
+[00:05:32] 2. Kerentanan lereng per bangunan (cincin buffer 30 m)
+[00:05:34]    kerentanan bangunan: {'Rendah': 6, 'Sedang': 24, 'Tinggi': 10}
+[00:05:34] 3. Kerapatan point cloud (estimasi dari sampel decimasi 1/8 x 8, grid 1 m)
+[00:05:35]    kerapatan: {'rata2_titik_per_m2': 63.7, 'median_titik_per_m2': 43.3, 'p05_titik_per_m2': 5.1, 'p95_titik_per_m2': 173.2, 'luas_aoi_ha': 571.97, 'luas_tanpa_data_ha': 22.85, 'persen_tanpa_data': 3.99, 'persen_sel_kurang_4_titik': 4.98, 'titik_per_m2_teoritis': 63.8, 'metode_kerapatan': 'estimasi: titik sampel decimasi 1/8 dalam radius 1,41 m x 8 / luas lingkaran (titik per m2)'}
+[00:05:40] 4. Statistik klasifikasi titik & raster
+[00:06:58]    kelas: {'Non-ground (tak terklasifikasi)': 53.91, 'Ground': 43.81, 'Noise': 2.28}
+[00:07:06] === Tahap F selesai ===

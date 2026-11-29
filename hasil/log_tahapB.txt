@@ -1,0 +1,33 @@
+[22:06:07] === Tahap B mulai | MIN_H=3.0 MIN_AREA=80.0 EXG=0.04 JUMLAH=40 ===
+[22:09:17] === Tahap B mulai | MIN_H=3.0 MIN_AREA=80.0 EXG=0.04 JUMLAH=40 ===
+[22:10:17] === Tahap B mulai | MIN_H=3.0 MIN_AREA=80.0 EXG=0.04 JUMLAH=40 ===
+[22:10:39] === Tahap B mulai | MIN_H=3.0 MIN_AREA=80.0 EXG=0.04 JUMLAH=40 ===
+[22:10:40] 1. Resample ortho ke grid nDSM & hitung ExG
+[22:10:47] 2. Kekasaran permukaan nDSM (std 3x3)
+[22:10:50] 3. Mask bangunan & perapian morfologi
+[22:10:53]    piksel bangunan: 913600 (22.8 ha)
+[22:10:53] 4. Poligonisasi
+[22:10:53]    kandidat footprint: 335
+[22:10:53] 5. Statistik tinggi per footprint
+[22:10:54]    bangunan valid: 335; dipilih 40 terbesar
+[22:10:54] === Tahap B selesai ===
+[22:12:23] === Tahap B mulai | MIN_H=3.0 MIN_AREA=80.0 EXG=0.04 JUMLAH=40 ===
+[22:12:25] 1. Resample ortho ke grid nDSM & hitung ExG
+[22:12:31] 2. Kekasaran permukaan nDSM (std 3x3)
+[22:12:34] 3. Mask bangunan & perapian morfologi
+[22:12:37]    piksel bangunan: 913600 (22.8 ha)
+[22:12:37] 4. Poligonisasi
+[22:12:38]    kandidat footprint: 314
+[22:12:38] 5. Statistik tinggi per footprint
+[22:12:38]    bangunan valid: 314; dipilih 40 terbesar
+[22:12:38] === Tahap B selesai ===
+[22:26:44] === Tahap B mulai | MIN_H=3.0 MIN_AREA=80.0 EXG=0.04 JUMLAH=40 ===
+[22:26:46] 1. Resample ortho ke grid nDSM & hitung ExG
+[22:26:51] 2. Kekasaran permukaan nDSM (std 3x3)
+[22:26:54] 3. Mask bangunan & perapian morfologi
+[22:26:56]    piksel bangunan: 939577 (23.5 ha)
+[22:26:56] 4. Poligonisasi
+[22:26:56]    kandidat footprint: 310
+[22:26:56] 5. Statistik tinggi per footprint
+[22:26:57]    bangunan valid: 310; dipilih 40 terbesar
+[22:26:57] === Tahap B selesai ===
