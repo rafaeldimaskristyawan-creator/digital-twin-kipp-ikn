@@ -8,7 +8,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cesium.com/downloads/cesiumjs/releases/1.123/Build/Cesium/Cesium.js"></script>
   <link href="https://cesium.com/downloads/cesiumjs/releases/1.123/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
-  <link href="style.css?v=27" rel="stylesheet" />
+  <link href="style.css?v=29" rel="stylesheet" />
 </head>
 <body>
   <div id="cesiumContainer"></div>
@@ -27,6 +27,7 @@
       <span id="jamWita">--:--:--</span> <span class="muted">WITA</span>
     </div>
     <div class="top-right">
+      <button id="btnTur" class="chip chip-tur" title="Tur otomatis semua fitur (untuk presentasi/video)">&#9654; Tur</button>
       <button id="btnAlert" class="chip chip-ok" title="Peringatan dini">&#9888; <span id="jmlAlert">0</span> peringatan</button>
       <button id="btnFoto" class="icon-btn" title="Simpan tangkapan layar (PNG)">&#128247;</button>
       <button id="btnHome" class="icon-btn" title="Kembali ke AOI">&#8962;</button>
@@ -214,10 +215,15 @@
     </div>
   </section>
 
+  <div id="tur" class="glass hidden">
+    <div class="tur-top"><span id="turLangkah" class="pill">1 / 12</span><b id="turJudul"></b><button id="turStop" class="btn btn-sm">&#9632; Stop (Esc)</button></div>
+    <div id="turTeks"></div>
+    <div class="progress"><i id="turBar"></i></div>
+  </div>
   <div id="tooltip" class="tooltip hidden"></div>
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=27"></script>
-  <script src="app.js?v=27"></script>
+  <script src="config.js?v=29"></script>
+  <script src="app.js?v=29"></script>
 </body>
 </html>

@@ -339,9 +339,56 @@ for f in fps:
         if blok:
             model = "bertingkat"
             par = {"a": max(b_[4] for b_ in blok), "level": sorted({round(b_[4], 1) for b_ in blok})}
-    hasil.append({"f": f, "M": M, "rect": rect, "model": model, "par": par, "base": base, "rmse": rmse, "n": int(len(z)), "blok": blok})
+    hasil.append({"f": f, "M": M, "rect": rect, "model": model, "par": par, "base": base, "rmse": rmse, "n": int(len(z)), "blok": blok,
+                  "uvz": (u, v, z)})
     ringkas.append([f["id"], model, round(rect, 2), round(L, 1), round(W, 1), par.get("pitch", 0), rmse.get(model, ""), rmse.get("datar", ""), len(z)])
     print(f"{f['id']}: {model:10s} blok={len(hasil[-1]['blok'] or [])} rect={rect:.2f} L={L:5.1f} W={W:5.1f} pitch={par.get('pitch', 0)} rmse={rmse.get(model, '-')}/{rmse.get('datar', '-')}")
+
+
+# ---------------------------------------------------------------- validasi akurasi atap vs DSM
+def z_model(h, u, v):
+    p, model = h["par"], h["model"]
+    L2, W2 = h["M"]["L"] / 2, h["M"]["W"] / 2
+    if model == "bertingkat":
+        out = np.full(u.shape, np.nan)
+        for (u0, u1, v0, v1, zt) in h["blok"]:
+            out[(u >= u0) & (u <= u1) & (v >= v0) & (v <= v1)] = zt
+        return out
+    if model == "datar": return np.full(u.shape, p["a"])
+    if model == "shed": return p["a"] + p["b"] * u + p["c"] * v
+    if model == "pelana": return p["a"] - p["b"] * np.abs(v)
+    if model == "pelana2": return p["a"] - p["b"] * np.abs(u)
+    return p["a"] - p["b"] * np.maximum(np.abs(v), np.abs(u) - (L2 - W2))
+
+
+validasi = {}
+for h in hasil:
+    u, v, z = h["uvz"]
+    if len(z) < 10:
+        continue
+    z1 = h["base"] + float(h["f"]["tinggi_m"])                # LOD1: blok datar di median nDSM
+    r1 = z - z1
+    z2 = z_model(h, u, v)
+    ok = np.isfinite(z2)
+    r2 = z[ok] - z2[ok]
+    validasi[h["f"]["id"]] = {
+        "rmse_lod1_m": round(float(np.sqrt(np.mean(r1 ** 2))), 2), "rmse_lod2_m": round(float(np.sqrt(np.mean(r2 ** 2))), 2),
+        "mae_lod2_m": round(float(np.mean(np.abs(r2))), 2), "bias_lod2_m": round(float(np.mean(r2)), 2),
+        "persen_dalam_1m_lod2": round(100 * float(np.mean(np.abs(r2) <= 1.0)), 1),
+        "persen_dalam_1m_lod1": round(100 * float(np.mean(np.abs(r1) <= 1.0)), 1), "piksel": int(len(z))}
+v1 = np.array([x["rmse_lod1_m"] for x in validasi.values()])
+v2 = np.array([x["rmse_lod2_m"] for x in validasi.values()])
+w = np.array([x["piksel"] for x in validasi.values()])
+ringkasan_val = {
+    "metode": "Residual DSM 0,5 m (piksel atap, nDSM>2 m, 1 m dari tepi) terhadap permukaan atap model",
+    "rmse_lod1_median_m": round(float(np.median(v1)), 2), "rmse_lod2_median_m": round(float(np.median(v2)), 2),
+    "rmse_lod1_tertimbang_m": round(float(np.sqrt(np.sum(w * v1 ** 2) / w.sum())), 2),
+    "rmse_lod2_tertimbang_m": round(float(np.sqrt(np.sum(w * v2 ** 2) / w.sum())), 2),
+    "persen_bangunan_lod2_lebih_baik": round(100 * float(np.mean(v2 < v1)), 1),
+    "persen_piksel_dalam_1m_lod1": round(float(np.average([x["persen_dalam_1m_lod1"] for x in validasi.values()], weights=w)), 1),
+    "persen_piksel_dalam_1m_lod2": round(float(np.average([x["persen_dalam_1m_lod2"] for x in validasi.values()], weights=w)), 1),
+}
+print("VALIDASI:", ringkasan_val)
 
 
 # ---------------------------------------------------------------- geometri permukaan
@@ -434,6 +481,7 @@ for h in hasil:
                  "z_bubungan_m": round(tinggi_atap, 2), "z_lisplang_m": round(tinggi_lis, 2),
                  "rmse_atap_m": h["rmse"].get(h["model"]), "rmse_datar_m": h["rmse"].get("datar"),
                  "rasio_persegi": round(h["rect"], 2), "piksel_atap": h["n"]})
+    attr.update(validasi.get(f["id"], {}))
     web.append({"id": f["id"], "atribut": attr, "permukaan": [
         {"jenis": t, "titik": [[*utm_to_ll(x, y), round(z, 2)] for x, y, z in poly]} for t, poly in S]})
     shell, sem_vals, sem_idx = [], [], []
@@ -444,7 +492,7 @@ for h in hasil:
         "type": "Solid", "lod": "2", "boundaries": [shell],
         "semantics": {"surfaces": [{"type": "RoofSurface"}, {"type": "WallSurface"}, {"type": "GroundSurface"}], "values": [sem_idx]}}]}
 
-(WEB / "bangunan_lod2.json").write_text(json.dumps({"keterangan": "LOD2 model-driven; tinggi = MSL (DTM)", "bangunan": web},
+(WEB / "bangunan_lod2.json").write_text(json.dumps({"keterangan": "LOD2 model-driven; tinggi = MSL (DTM)", "validasi": ringkasan_val, "bangunan": web},
                                                    separators=(",", ":")))
 cj = {"type": "CityJSON", "version": "1.1",
       "transform": {"scale": [0.001, 0.001, 0.001], "translate": [0, 0, 0]},
@@ -456,5 +504,6 @@ with open(H / "bangunan_lod2_ringkasan.csv", "w", newline="") as fh:
     w = csv.writer(fh)
     w.writerow(["id", "bentuk_atap", "rasio_persegi", "panjang_m", "lebar_m", "kemiringan_deg", "rmse_model_m", "rmse_datar_m", "piksel"])
     w.writerows(ringkas)
+(H / "validasi_lod2.json").write_text(json.dumps({"ringkasan": ringkasan_val, "per_bangunan": validasi}, indent=1))
 from collections import Counter
 print("Ringkasan bentuk atap:", Counter(h["model"] for h in hasil))
