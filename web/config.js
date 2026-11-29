@@ -3,7 +3,7 @@
 // =====================================================================
 window.DT_CONFIG = {
   // Token dari https://ion.cesium.com/tokens  (kosongkan = mode tanpa ion: peta OSM, tanpa terrain DTM)
-  CESIUM_ION_TOKEN: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6IlBGdzVzNlhHcW1vaXJLNlMiLCJqdGkiOiI4MzRhNzUyZi1kOTZlLTQ2NTQtODkyMi04NjNjZTQ2NjM4NzMiLCJpZCI6NTU5MjU2LCJzdWIiOiJEaW1hc3JhZmE5IiwiaXNzIjoiaHR0cHM6Ly9hcGkuY2VzaXVtLmNvbSIsImF1ZCI6IkRpZ2l0YWwgVHdpbiBJS04iLCJpYXQiOjE3OTU5NjcxMjF9.xAPuQ52BQrO0HKAvksY-kW1DaGoxVAB05MlOBkmh7hg",
+  CESIUM_ION_TOKEN: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6IjVYeURraC1qcDhSRlh5YVgiLCJqdGkiOiI4MzRhNzUyZi1kOTZlLTQ2NTQtODkyMi04NjNjZTQ2NjM4NzMiLCJpZCI6NTU5MjU2LCJzdWIiOiJEaW1hc3JhZmE5IiwiaXNzIjoiaHR0cHM6Ly9hcGkuY2VzaXVtLmNvbSIsImF1ZCI6IkRpZ2l0YWwgVHdpbiBJS04iLCJpYXQiOjE3OTU5NzMxNDF9.OcO7d7yd85lndjwqPHVE4Fe7OfsFYvSkA8sEQd7b2lo",
 
   // ID aset di Cesium ion (My Assets). Isi angka, atau biarkan null kalau belum di-upload.
   ION_ASSET_ORTHO: 6224728,      // ortho_10cm.tif  -> tipe "Imagery"
