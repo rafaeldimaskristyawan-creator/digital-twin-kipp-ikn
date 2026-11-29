@@ -17,7 +17,7 @@ const AMBANG = Object.assign({ HUJAN_JAM_MM: 10, HUJAN_24J_MM: 50, SUHU_MAKS: 35
 // ------------------------------------------------------------------ viewer
 const viewer = new Cesium.Viewer("cesiumContainer", {
   baseLayer: false, baseLayerPicker: false, geocoder: false, sceneModePicker: false, animation: false, timeline: false,
-  fullscreenButton: true, homeButton: false, navigationHelpButton: true, infoBox: true, selectionIndicator: true,
+  fullscreenButton: true, homeButton: false, navigationHelpButton: true, navigationInstructionsInitiallyVisible: false, infoBox: true, selectionIndicator: true,
   shadows: false, terrainShadows: Cesium.ShadowMode.RECEIVE_ONLY, msaaSamples: 1,
   requestRenderMode: true, maximumRenderTimeChange: Infinity,
 });
@@ -895,6 +895,7 @@ function pasangEvent() {
   $("mukaAir").min = Math.floor(STATE.hips.z_p01); $("mukaAir").max = 60; $("mukaAir").value = 10;
   pasangEvent();
   setGrafisTinggi(false);
+  if (window.innerWidth < 1100) $("dockKanan").classList.add("folded");   // layar sempit: panel kanan dilipat dulu
   await muatBangunan();
   await muatKonturAoi();
   try { STATE.longsor = await (await fetch("data/risiko_longsor.json")).json(); } catch { STATE.longsor = null; }

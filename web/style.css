@@ -173,3 +173,9 @@ body.hq .glass { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px
 .tbl td:last-child { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; margin-top: 2px; }
 .bar i { display: block; height: 100%; }
+
+@media (max-width: 1100px) {
+  .brand-sub, .tl-legend { display: none; }
+  .dock { width: 260px; }
+  #dockKanan { width: 260px; }
+}
