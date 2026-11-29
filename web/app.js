@@ -733,19 +733,27 @@ function gayaPC(mode) {
 }
 
 // ------------------------------------------------------------------ overlay raster (PNG WGS84)
-const OVERLAY = {};
+const OVERLAY = {}, OVERLAY_INFO = {};
+// hanya baca batas (JSON kecil) saat start; PNG dimuat saat layer pertama kali dinyalakan (hemat bandwidth)
 async function muatOverlay(nama, alpha = 1) {
   try {
-    const b = await (await fetch(`data/${nama}.json`)).json();
-    const prov = await Cesium.SingleTileImageryProvider.fromUrl(`data/${nama}.png`,
-      { rectangle: Cesium.Rectangle.fromDegrees(b.west, b.south, b.east, b.north) });
-    const l = new Cesium.ImageryLayer(prov, { alpha, show: false });
-    viewer.imageryLayers.add(l);
-    OVERLAY[nama] = l;
+    const r = await fetch(`data/${nama}.json`);
+    if (!r.ok) throw new Error(r.status);
+    OVERLAY_INFO[nama] = { b: await r.json(), alpha };
     return true;
   } catch (e) { console.warn("Overlay", nama, "belum ada:", e.message); return false; }
 }
-function tampilOverlay(nama, on) { if (OVERLAY[nama]) OVERLAY[nama].show = on; viewer.scene.requestRender(); }
+async function tampilOverlay(nama, on) {
+  if (on && !OVERLAY[nama] && OVERLAY_INFO[nama]) {
+    const { b, alpha } = OVERLAY_INFO[nama];
+    toast("Memuat overlay…");
+    const prov = await Cesium.SingleTileImageryProvider.fromUrl(`data/${nama}.png`,
+      { rectangle: Cesium.Rectangle.fromDegrees(b.west, b.south, b.east, b.north) });
+    OVERLAY[nama] = viewer.imageryLayers.add(new Cesium.ImageryLayer(prov, { alpha }));
+  }
+  if (OVERLAY[nama]) OVERLAY[nama].show = on;
+  viewer.scene.requestRender();
+}
 
 // ------------------------------------------------------------------ risiko longsor (lereng x hujan)
 const STATUS_L = ["Aman", "Waspada", "Siaga", "Bahaya"];
@@ -838,7 +846,7 @@ function pasangEvent() {
   $("lyLereng").onchange = (e) => tampilOverlay("lereng_curam", e.target.checked);
   $("lyDensitas").onchange = (e) => { tampilOverlay("kerapatan_pc", e.target.checked); $("legendaDensitas").classList.toggle("hidden", !e.target.checked); };
   $("lyVoid").onchange = (e) => tampilOverlay("void_data", e.target.checked);
-  $("longsorOn").onchange = (e) => { if (e.target.checked && OVERLAY.lereng_curam) { $("lyLereng").checked = true; tampilOverlay("lereng_curam", true); } perbaruiLongsor(); };
+  $("longsorOn").onchange = (e) => { if (e.target.checked && OVERLAY_INFO.lereng_curam) { $("lyLereng").checked = true; tampilOverlay("lereng_curam", true); } perbaruiLongsor(); };
   $("hujanLongsor").onchange = perbaruiLongsor;
   document.querySelectorAll(".dock input, .dock select, .dock button").forEach((el) => el.addEventListener("input", () => viewer.scene.requestRender()));
   document.querySelectorAll(".dock input, .dock button").forEach((el) => el.addEventListener("click", () => setTimeout(() => viewer.scene.requestRender(), 50)));
