@@ -8,7 +8,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cesium.com/downloads/cesiumjs/releases/1.123/Build/Cesium/Cesium.js"></script>
   <link href="https://cesium.com/downloads/cesiumjs/releases/1.123/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
-  <link href="style.css?v=26" rel="stylesheet" />
+  <link href="style.css?v=27" rel="stylesheet" />
 </head>
 <body>
   <div id="cesiumContainer"></div>
@@ -58,7 +58,7 @@
         <label class="sw"><input type="checkbox" id="lyOrtho" checked /><span></span>Orthophoto 10 cm</label>
         <label class="sw"><input type="checkbox" id="lyHillshade" /><span></span>Hillshade DTM</label>
         <label class="sw"><input type="checkbox" id="lyTerrain" checked /><span></span>Terrain 3D (DTM 0,5 m)</label>
-        <label class="sw"><input type="checkbox" id="lyBangunan" checked /><span></span>Bangunan LOD1 <em id="nBangunan">0</em></label>
+        <label class="sw"><input type="checkbox" id="lyBangunan" checked /><span></span>Bangunan 3D (LOD1/LOD2) <em id="nBangunan">0</em></label>
         <label class="sw"><input type="checkbox" id="lyKontur" /><span></span>Kontur 10 m</label>
         <label class="sw"><input type="checkbox" id="lyPC" /><span></span>Point cloud 3D (terklasifikasi)</label>
         <div class="seg hidden" id="segPC">
@@ -80,6 +80,11 @@
 
       <!-- TAB BANGUNAN -->
       <section id="tBangunan" class="tabpane">
+        <div class="group-title">Level of detail</div>
+        <div class="seg" id="segLod">
+          <button data-lod="lod1">LOD1 (blok)</button>
+          <button data-lod="lod2" class="active">LOD2 (atap)</button>
+        </div>
         <div class="group-title">Mode warna</div>
         <div class="seg" id="segWarna">
           <button data-warna="jenis" class="active">Jenis</button>
@@ -212,7 +217,7 @@
   <div id="tooltip" class="tooltip hidden"></div>
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=26"></script>
-  <script src="app.js?v=26"></script>
+  <script src="config.js?v=27"></script>
+  <script src="app.js?v=27"></script>
 </body>
 </html>

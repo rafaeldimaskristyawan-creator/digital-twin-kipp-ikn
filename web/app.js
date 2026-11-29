@@ -43,7 +43,7 @@ function renderKontinu(on) { viewer.scene.requestRenderMode = !on; viewer.scene.
 const STATE = {
   info: null, center: null, aoiRing: null, hips: null, terrainProv: null, ellipsoid: new Cesium.EllipsoidTerrainProvider(),
   terrainAktif: false, offsetTinggi: 0, tinggiTanahPusat: 0, bangunan: [], cuaca: null, udara: null, traffic: null,
-  idxWaktu: null, jmlUpdate: 0, nextUpdate: 0, modeWarna: "jenis", genangan: null, play: null, base: null,
+  idxWaktu: null, jmlUpdate: 0, nextUpdate: 0, modeWarna: "jenis", lod: "lod2", genangan: null, play: null, base: null,
 };
 
 // ------------------------------------------------------------------ peta dasar & imagery ion
@@ -93,6 +93,7 @@ async function aktifkanTerrain(on) {
   }
   await hitungOffsetTinggi();
   geserPC();
+  bangunLod2();
   perbaruiBangunan();
   gambarIndikator();
   perbaruiGenangan();
@@ -145,6 +146,10 @@ function deskripsi(p) {
     ["Elevasi atap (MSL)", `${fmt(p.z_atap_m, 2)} m`], ["Luas footprint", `${fmt(p.luas_m2)} m²`],
     ["Volume bangunan", `${fmt(p.luas_m2 * p.tinggi_m, 0)} m³`], ["Perkiraan lantai", p.lantai_est],
   ];
+  const l2 = STATE.lod2map?.[p.id];
+  if (l2) baris.push(["Bentuk atap (LOD2)", l2.bentuk_atap + (l2.kemiringan_atap_deg ? ` · ${fmt(l2.kemiringan_atap_deg)}°` : "")],
+    ["Elevasi bubungan / lisplang", `${fmt(l2.z_bubungan_m, 2)} / ${fmt(l2.z_lisplang_m, 2)} m`],
+    ["RMSE model atap", l2.rmse_atap_m != null ? `${fmt(l2.rmse_atap_m, 2)} m (datar: ${fmt(l2.rmse_datar_m, 2)} m)` : "-"]);
   const rl = infoLongsor(p.id);
   if (rl) baris.push(["Lereng sekitar (P90 / maks)", `${fmt(rl.lereng_p90)}° / ${fmt(rl.lereng_maks)}°`],
     ["Area lereng > 30° (cincin 30 m)", `${fmt(rl.persen_lereng_30)} %`], ["Kerentanan lereng", rl.kerentanan],
@@ -190,8 +195,9 @@ function perbaruiBangunan() {
     } else { pg.height = 0; pg.extrudedHeight = b.p.tinggi_m; }
     pg.material = warnaBangunan(b);
     b.e.description = deskripsi(b.p);
-    b.e.show = $("lyBangunan").checked && b.p.tinggi_m >= minT;
+    b.e.show = $("lyBangunan").checked && b.p.tinggi_m >= minT && STATE.lod === "lod1";
   }
+  if (STATE.lod === "lod2") warnaiLod2();
   perbaruiStatistik();
   perbaruiLegenda();
   gambarHistogram();
@@ -200,7 +206,7 @@ function perbaruiBangunan() {
 function stat(k, v, cls = "") { return `<div class="stat ${cls}"><div class="k">${k}</div><div class="v">${v}</div></div>`; }
 
 function perbaruiStatistik() {
-  const t = STATE.bangunan.filter((b) => b.e.show).map((b) => b.p);
+  const t = STATE.bangunan.filter((b) => $("lyBangunan").checked && b.p.tinggi_m >= Number($("minTinggi").value)).map((b) => b.p);
   const n = t.length;
   const luas = t.reduce((a, p) => a + p.luas_m2, 0);
   const rata = n ? t.reduce((a, p) => a + p.tinggi_m, 0) / n : 0;
@@ -233,7 +239,7 @@ function gambarHistogram() {
   cv.width = cv.clientWidth * devicePixelRatio; cv.height = cv.clientHeight * devicePixelRatio;
   ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   const W = cv.clientWidth, H = cv.clientHeight, bins = new Array(10).fill(0);
-  STATE.bangunan.forEach((b) => { if (b.e.show) bins[Math.min(9, Math.floor(b.p.tinggi_m / 5))]++; });
+  STATE.bangunan.forEach((b) => { if ($("lyBangunan").checked && b.p.tinggi_m >= Number($("minTinggi").value)) bins[Math.min(9, Math.floor(b.p.tinggi_m / 5))]++; });
   const m = Math.max(1, ...bins), bw = (W - 10) / 10;
   ctx.clearRect(0, 0, W, H);
   ctx.font = "9px Inter"; ctx.fillStyle = "#8b9bb0";
@@ -672,6 +678,16 @@ handler.setInputAction((m) => {
   if (now - pickTerakhir < 120) return;          // batasi pick (mahal) maks ~8x per detik
   pickTerakhir = now;
   const p = viewer.scene.pick(m.endPosition), tt = $("tooltip");
+  if (Cesium.defined(p) && p.id && p.id.bid) {          // LOD2 (primitive)
+    const bb = STATE.bangunan.find((x) => x.p.id === p.id.bid);
+    if (STATE.hoverLod2 !== bb.p.id) { STATE.hoverLod2 = bb.p.id; warnaiLod2(bb.p.id); }
+    const a = STATE.lod2map[bb.p.id];
+    tt.innerHTML = `<b>${bb.p.id}</b> · ${bb.p.jenis}<br>${fmt(bb.p.tinggi_m)} m · atap ${a.bentuk_atap.split(" (")[0].toLowerCase()}`;
+    tt.style.left = m.endPosition.x + "px"; tt.style.top = m.endPosition.y + "px";
+    tt.classList.remove("hidden"); viewer.scene.canvas.style.cursor = "pointer";
+    return;
+  }
+  if (STATE.hoverLod2) { STATE.hoverLod2 = null; warnaiLod2(); }
   const e = Cesium.defined(p) && p.id instanceof Cesium.Entity && dsBangunan.entities.contains(p.id) ? p.id : null;
   if (hoverE && hoverE !== e) { const b = STATE.bangunan.find((x) => x.e === hoverE); if (b) hoverE.polygon.material = warnaBangunan(b); }
   hoverE = e;
@@ -683,6 +699,13 @@ handler.setInputAction((m) => {
   tt.style.left = m.endPosition.x + "px"; tt.style.top = m.endPosition.y + "px";
   tt.classList.remove("hidden"); viewer.scene.canvas.style.cursor = "pointer";
 }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
+handler.setInputAction((c) => {
+  const p = viewer.scene.pick(c.position);
+  if (Cesium.defined(p) && p.id && p.id.bid) {
+    const bb = STATE.bangunan.find((x) => x.p.id === p.id.bid);
+    setTimeout(() => { viewer.selectedEntity = bb.e; }, 0);
+  }
+}, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
 // ------------------------------------------------------------------ point cloud 3D Tiles (ion)
 let pcTileset = null;
@@ -818,6 +841,79 @@ function tampilKualitas() {
     ${baris(Object.entries(q.lereng_luas_ha).map(([k, v]) => [`${k}°`, `${fmt(v)} ha`]))}`;
 }
 
+// ------------------------------------------------------------------ bangunan LOD2 (primitive ter-batch)
+let lod2Prim = null;
+const LOD2_IDS = {};          // id bangunan -> daftar id instance permukaan
+async function muatLod2() {
+  try {
+    const r = await fetch("data/bangunan_lod2.json");
+    if (!r.ok) throw new Error(r.status);
+    STATE.lod2 = (await r.json()).bangunan;
+    STATE.lod2map = Object.fromEntries(STATE.lod2.map((b) => [b.id, b.atribut]));
+    return true;
+  } catch (e) { console.warn("LOD2 belum ada:", e.message); STATE.lod2 = null; return false; }
+}
+function warnaAtap(c) { return Cesium.Color.lerp(c, Cesium.Color.fromCssColorString("#37474f"), 0.45, new Cesium.Color()).withAlpha(c.alpha); }
+function bangunLod2() {
+  if (lod2Prim) { viewer.scene.primitives.remove(lod2Prim); lod2Prim = null; }
+  if (!STATE.lod2 || STATE.lod !== "lod2") return;
+  const inst = [];
+  Object.keys(LOD2_IDS).forEach((k) => delete LOD2_IDS[k]);
+  for (const b of STATE.lod2) {
+    const bb = STATE.bangunan.find((x) => x.p.id === b.id);
+    if (!bb) continue;
+    const base = bb.p.z_dasar_m;
+    const tinggi = (z) => (STATE.terrainAktif ? z + STATE.offsetTinggi - (Math.abs(z - base) < 0.01 ? 2 : 0) : z - base);
+    const cDinding = warnaBangunan(bb), cAtap = warnaAtap(cDinding);
+    LOD2_IDS[b.id] = [];
+    b.permukaan.forEach((s, i) => {
+      if (s.jenis === "GroundSurface") return;
+      const id = { bid: b.id, jenis: s.jenis, i };
+      LOD2_IDS[b.id].push(id);
+      inst.push(new Cesium.GeometryInstance({
+        id,
+        geometry: new Cesium.CoplanarPolygonGeometry({
+          polygonHierarchy: new Cesium.PolygonHierarchy(s.titik.map(([lo, la, z]) => Cesium.Cartesian3.fromDegrees(lo, la, tinggi(z)))),
+          vertexFormat: Cesium.PerInstanceColorAppearance.VERTEX_FORMAT,
+        }),
+        attributes: {
+          color: Cesium.ColorGeometryInstanceAttribute.fromColor(s.jenis === "RoofSurface" ? cAtap : cDinding),
+          show: new Cesium.ShowGeometryInstanceAttribute(true),
+        },
+      }));
+    });
+  }
+  lod2Prim = viewer.scene.primitives.add(new Cesium.Primitive({
+    geometryInstances: inst, releaseGeometryInstances: false,
+    appearance: new Cesium.PerInstanceColorAppearance({ flat: false, translucent: false, closed: false }),
+    shadows: Cesium.ShadowMode.ENABLED, asynchronous: true,
+  }));
+  viewer.scene.requestRender();
+}
+// ubah warna/visibilitas tanpa membangun ulang geometri
+function warnaiLod2(highlightId = null) {
+  if (!lod2Prim || !lod2Prim.ready) { if (lod2Prim) setTimeout(() => warnaiLod2(highlightId), 300); return; }
+  const minT = Number($("minTinggi").value), tampil = $("lyBangunan").checked;
+  for (const bb of STATE.bangunan) {
+    const ids = LOD2_IDS[bb.p.id];
+    if (!ids) continue;
+    const c = bb.p.id === highlightId ? Cesium.Color.fromCssColorString("#4fc3f7") : warnaBangunan(bb);
+    const show = tampil && bb.p.tinggi_m >= minT;
+    ids.forEach((id) => {
+      const a = lod2Prim.getGeometryInstanceAttributes(id);
+      a.color = Cesium.ColorGeometryInstanceAttribute.toValue(id.jenis === "RoofSurface" ? warnaAtap(c) : c, a.color);
+      a.show = Cesium.ShowGeometryInstanceAttribute.toValue(show, a.show);
+    });
+  }
+  viewer.scene.requestRender();
+}
+function setLod(lod) {
+  STATE.lod = lod === "lod2" && STATE.lod2 ? "lod2" : "lod1";
+  document.querySelectorAll("#segLod button").forEach((b) => b.classList.toggle("active", b.dataset.lod === STATE.lod));
+  bangunLod2();
+  perbaruiBangunan();
+}
+
 // ------------------------------------------------------------------ event UI
 function pasangEvent() {
   document.querySelectorAll(".tab").forEach((t) => t.onclick = () => {
@@ -841,6 +937,7 @@ function pasangEvent() {
   });
   $("lyOrtho").onchange = (e) => { if (lyOrtho) lyOrtho.show = e.target.checked; viewer.scene.requestRender(); };
   $("grafisTinggi").onchange = (e) => setGrafisTinggi(e.target.checked);
+  document.querySelectorAll("#segLod button").forEach((b) => b.onclick = () => setLod(b.dataset.lod));
   $("lyPC").onchange = (e) => { if (pcTileset) pcTileset.show = e.target.checked; $("segPC").classList.toggle("hidden", !e.target.checked); viewer.scene.requestRender(); };
   document.querySelectorAll("#segPC button").forEach((b) => b.onclick = () => gayaPC(b.dataset.pc));
   $("lyLereng").onchange = (e) => tampilOverlay("lereng_curam", e.target.checked);
@@ -903,6 +1000,8 @@ function pasangEvent() {
   const ok = await Promise.all([muatOverlay("lereng_curam", 0.85), muatOverlay("kerapatan_pc", 0.9), muatOverlay("void_data", 1)]);
   $("lyLereng").disabled = !ok[0]; $("lyDensitas").disabled = !ok[1]; $("lyVoid").disabled = !ok[2];
   if (!STATE.longsor) { $("longsorOn").disabled = true; }
+  if (!(await muatLod2())) { STATE.lod = "lod1"; document.querySelector('#segLod [data-lod="lod2"]').disabled = true; }
+  document.querySelectorAll("#segLod button").forEach((b) => b.classList.toggle("active", b.dataset.lod === STATE.lod));
   await muatPointCloud();
   await aktifkanTerrain($("lyTerrain").checked);
   perbaruiLongsor();
