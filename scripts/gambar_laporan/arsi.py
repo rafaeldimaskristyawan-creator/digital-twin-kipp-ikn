@@ -1,0 +1,27 @@
+import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
+from matplotlib.patches import FancyBboxPatch
+plt.rcParams.update({"font.family":"DejaVu Serif"})
+fig,ax=plt.subplots(figsize=(8.4,4.8),dpi=200); ax.set_xlim(0,100); ax.set_ylim(0,58); ax.axis("off")
+def box(x,y,w,h,judul,isi,fc):
+    ax.add_patch(FancyBboxPatch((x,y),w,h,boxstyle="round,pad=0.4,rounding_size=1.5",fc=fc,ec="#37474f",lw=0.9))
+    ax.text(x+w/2,y+h-2.2,judul,ha="center",va="top",fontsize=8.2,fontweight="bold")
+    ax.text(x+w/2,y+h-6.2,isi,ha="center",va="top",fontsize=6.8,linespacing=1.45)
+def ar(x1,y1,x2,y2,t="",dy=1.2):
+    ax.annotate("",xy=(x2,y2),xytext=(x1,y1),arrowprops=dict(arrowstyle="-|>",color="#37474f",lw=1))
+    if t: ax.text((x1+x2)/2,(y1+y2)/2+dy,t,ha="center",fontsize=6.3,color="#37474f",style="italic")
+box(1,30,27,26,"Pengolahan lokal","Python + PDAL + GDAL\n(QGIS 3.34)\n\nDTM/DSM/nDSM GeoTIFF\nfootprint, LOD1, LOD2\nCityJSON, overlay PNG","#e3f2fd")
+box(37,38,26,18,"Cesium ion","Terrain (quantized-mesh)\nImagery tiles (ortho,\nhillshade) · 3D Tiles\n(point cloud)","#ede7f6")
+box(37,9,26,22,"GitHub","Repositori kode & data\nvektor (GeoJSON, JSON)\n\nGitHub Actions →\nGitHub Pages (URL publik)","#e8f5e9")
+box(72,30,27,26,"Klien: browser","CesiumJS 1.123\n(HTML, CSS, JS)\n\nlayer control, klik atribut,\nLOD1/LOD2, timeline,\ngenangan, longsor","#fff3e0")
+box(72,1,27,22,"REST API eksternal","Open-Meteo Forecast\nOpen-Meteo Air Quality\nTomTom Traffic Flow\n\n(refresh tiap 10 menit)","#fce4ec")
+ar(28.5,47,36.5,47,"unggah aset")
+ar(28.5,36,36.5,22)
+ax.text(30.5,27,"git push",fontsize=6.3,color="#37474f",style="italic",ha="right")
+ar(63.5,47,71.5,47,"tiles",dy=1.4)
+ar(63.5,22,71.5,36)
+ax.text(68.5,24,"halaman web\n+ GeoJSON",fontsize=6.3,color="#37474f",style="italic",ha="left")
+ar(85.5,23.4,85.5,29.6)
+ax.text(87,26.3,"HTTP GET\nJSON",fontsize=6.3,color="#37474f",style="italic",va="center")
+fig.tight_layout(); fig.savefig("g_arsitektur.png",dpi=200)
+from PIL import Image; im=Image.open("g_arsitektur.png"); im.thumbnail((1000,1000)); im.save("p_arsi.png")
+im=Image.open("g_alur.png"); im.thumbnail((1000,1000)); im.save("p_alur.png")
