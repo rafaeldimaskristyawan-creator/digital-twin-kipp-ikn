@@ -225,6 +225,7 @@ body.hq .glass { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px
   .dock, #dockKanan { left: 0 !important; right: 0 !important; top: auto; bottom: 58px; width: auto !important; height: 56vh; max-height: 56vh;
     border-radius: 18px 18px 0 0; transform: none; transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
   #dockKiri.folded, #dockKanan.folded { transform: translateY(calc(100% + 70px)); }
+  .dock, #dockBawah { background: #0e141e; z-index: 32; }
   .dock-head { padding: 10px 10px 8px; }
   .dock-head::before { content: ""; position: absolute; top: 5px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: rgba(255, 255, 255, .25); }
   #dockKiri .collapse, #dockKanan .collapse { transform: none !important; font-size: 0; width: 32px; height: 32px; }
