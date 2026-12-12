@@ -222,7 +222,7 @@ body.hq .glass { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px
   .menu > button { padding: 12px; font-size: 14px; }
 
   /* panel kiri/kanan jadi lembar dari bawah */
-  .dock, #dockKanan { left: 0 !important; right: 0 !important; top: auto; bottom: 58px; width: auto !important; max-height: 58vh;
+  .dock, #dockKanan { left: 0 !important; right: 0 !important; top: auto; bottom: 58px; width: auto !important; height: 56vh; max-height: 56vh;
     border-radius: 18px 18px 0 0; transform: none; transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
   #dockKiri.folded, #dockKanan.folded { transform: translateY(calc(100% + 70px)); }
   .dock-head { padding: 10px 10px 8px; }
@@ -265,6 +265,7 @@ body.hq .glass { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px
   .cesium-viewer-bottom { bottom: 60px !important; left: 6px !important; transform: scale(.8); transform-origin: left bottom; }
   .cesium-infoBox { top: 60px !important; right: 6px !important; left: 6px; width: auto !important; max-width: none !important; max-height: 45vh; }
   .kembali { bottom: 74px; width: calc(100% - 24px); font-size: 13.5px; }
+  body.sheet-buka .kembali, body.sheet-buka .cesium-viewer-fullscreenContainer { display: none !important; }
   .toast { bottom: 76px; }
   #tur { bottom: 66px; width: 94vw; padding: 10px 12px; }
   .tur-top { font-size: 13px; }

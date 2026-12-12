@@ -1217,6 +1217,7 @@ function hentikanTur() {
 // ------------------------------------------------------------------ lembar panel (HP)
 function tutupSheet() {
   ["dockKiri", "dockKanan", "dockBawah"].forEach((id) => $(id).classList.add("folded"));
+  document.body.classList.remove("sheet-buka");
   document.querySelectorAll("#navHp button").forEach((b) => b.classList.remove("aktif"));
 }
 function bukaSheet(target) {
@@ -1225,6 +1226,7 @@ function bukaSheet(target) {
   tutupSheet();
   if (sudahAktif) return;                      // tekan lagi = tutup
   tombol?.classList.add("aktif");
+  document.body.classList.add("sheet-buka");
   if (target === "kanan") $("dockKanan").classList.remove("folded");
   else if (target === "timeline") { $("dockBawah").classList.remove("folded"); setTimeout(gambarGrafik, 320); }
   else { $("dockKiri").classList.remove("folded"); document.querySelector(`.tab[data-tab="${target}"]`)?.click(); }
