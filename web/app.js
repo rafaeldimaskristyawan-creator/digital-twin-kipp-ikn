@@ -311,6 +311,7 @@ function terbangKeAoi(durasi = 2.5, pitch = -38) {
   const fr = viewer.camera.frustum, aspek = viewer.canvas.clientWidth / Math.max(1, viewer.canvas.clientHeight);
   const fovMin = aspek >= 1 ? fr.fovy : 2 * Math.atan(Math.tan(fr.fov / 2) * aspek);
   const range = bola.radius / Math.sin(fovMin / 2) * 1.05;
+  STATE.jarakRumah = range;
   viewer.camera.flyToBoundingSphere(bola, { duration: durasi,
     offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(pitch), range),
     easingFunction: Cesium.EasingFunction.QUADRATIC_IN_OUT });
@@ -337,7 +338,8 @@ function cekTersesat() {
   const cam = viewer.camera, bola = bolaAoi();
   const jarak = Cesium.Cartesian3.distance(cam.positionWC, bola.center);
   const tinggi = cam.positionCartographic.height - (STATE.terrainAktif ? STATE.tinggiTanahPusat : 0);
-  const tersesat = jarak > bola.radius + 6000 || tinggi > 9000 || cam.pitch > Cesium.Math.toRadians(-3);
+  const batas = Math.max(bola.radius + 6000, (STATE.jarakRumah || 0) * 1.8);   // menyesuaikan jarak tampilan awal (HP tegak lebih jauh)
+  const tersesat = jarak > batas || tinggi > Math.max(9000, (STATE.jarakRumah || 0) * 1.6) || cam.pitch > Cesium.Math.toRadians(-3);
   $("btnKembali").classList.toggle("hidden", !tersesat);
 }
 
