@@ -8,7 +8,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cesium.com/downloads/cesiumjs/releases/1.123/Build/Cesium/Cesium.js"></script>
   <link href="https://cesium.com/downloads/cesiumjs/releases/1.123/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
-  <link href="style.css?v=30" rel="stylesheet" />
+  <link href="style.css?v=31" rel="stylesheet" />
 </head>
 <body>
   <div id="cesiumContainer"></div>
@@ -27,10 +27,25 @@
       <span id="jamWita">--:--:--</span> <span class="muted">WITA</span>
     </div>
     <div class="top-right">
-      <button id="btnTur" class="chip chip-tur" title="Tur otomatis semua fitur (untuk presentasi/video)">&#9654; Tur</button>
-      <button id="btnAlert" class="chip chip-ok" title="Peringatan dini">&#9888; <span id="jmlAlert">0</span> peringatan</button>
+      <button id="btnHome" class="chip chip-home" title="Kembali ke area KIPP (tombol H)">&#127919; <span class="lbl-panjang">Ke Area KIPP</span></button>
+      <div class="dropdown">
+        <button id="btnLompat" class="chip chip-lompat" title="Lompat ke lokasi tertentu">&#128205; <span class="lbl-panjang">Lompat ke</span> &#9662;</button>
+        <div id="menuLompat" class="menu glass hidden">
+          <button data-lompat="aoi">&#127919; Seluruh kawasan (3D)</button>
+          <button data-lompat="atas">&#128506;&#65039; Tampak atas kawasan</button>
+          <button data-lompat="asn">&#127970; Klaster menara hunian ASN</button>
+          <button data-lompat="bld005">&#127963;&#65039; Kompleks BLD-005 (podium + menara)</button>
+          <button data-lompat="void">&#9888;&#65039; Area tanpa data (pusat kawasan)</button>
+          <div class="menu-cari">
+            <input id="lompatId" class="input" list="daftarIdBangunan" placeholder="ID bangunan, mis. BLD-014" />
+            <button id="lompatGo" class="btn btn-sm">Cari</button>
+          </div>
+          <datalist id="daftarIdBangunan"></datalist>
+        </div>
+      </div>
+      <button id="btnTur" class="chip chip-tur" title="Tur otomatis semua fitur (untuk presentasi/video)">&#9654; <span class="lbl-panjang">Tur</span></button>
+      <button id="btnAlert" class="chip chip-ok" title="Peringatan dini">&#9888; <span id="jmlAlert">0</span><span class="lbl-panjang"> peringatan</span></button>
       <button id="btnFoto" class="icon-btn" title="Simpan tangkapan layar (PNG)">&#128247;</button>
-      <button id="btnHome" class="icon-btn" title="Kembali ke AOI">&#8962;</button>
     </div>
   </header>
   <div id="statusIon" class="status"></div>
@@ -220,10 +235,21 @@
     <div id="turTeks"></div>
     <div class="progress"><i id="turBar"></i></div>
   </div>
+  <button id="btnKembali" class="kembali hidden">&#127919; Kamu keluar dari area KIPP &mdash; <b>kembali</b></button>
+
+  <!-- ===================== NAVIGASI BAWAH (khusus HP) ===================== -->
+  <nav id="navHp">
+    <button data-buka="tLayer"><i>&#128506;&#65039;</i>Layer</button>
+    <button data-buka="tBangunan"><i>&#127970;</i>Bangunan</button>
+    <button data-buka="tAnalisis"><i>&#128202;</i>Analisis</button>
+    <button data-buka="tData"><i>&#9989;</i>Data</button>
+    <button data-buka="kanan"><i>&#9925;</i>Cuaca</button>
+    <button data-buka="timeline"><i>&#9201;&#65039;</i>Waktu</button>
+  </nav>
   <div id="tooltip" class="tooltip hidden"></div>
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=30"></script>
-  <script src="app.js?v=30"></script>
+  <script src="config.js?v=31"></script>
+  <script src="app.js?v=31"></script>
 </body>
 </html>

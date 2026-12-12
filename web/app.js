@@ -29,12 +29,24 @@ viewer.scene.postProcessStages.fxaa.enabled = true;
 viewer.scene.globe.maximumScreenSpaceError = 3;   // detail terrain sedikit diturunkan agar ringan
 viewer.scene.globe.tileCacheSize = 300;
 
-// Mode grafis: "ringan" (default) atau "tinggi" (untuk rekam video di laptop kuat)
+// Deteksi HP / layar kecil (tampilan & mode hemat khusus)
+const MQ_HP = window.matchMedia("(max-width: 760px)");
+const isHP = () => MQ_HP.matches || (window.matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 820);
+
+// Mode grafis: "ringan" (default) atau "tinggi" (untuk rekam video di laptop kuat). HP memakai mode paling hemat.
 function setGrafisTinggi(on) {
+  const hp = isHP() && !on, dpr = window.devicePixelRatio || 1;
   document.body.classList.toggle("hq", on);
   viewer.scene.msaaSamples = on ? 4 : 1;
-  viewer.scene.globe.maximumScreenSpaceError = on ? 1.5 : 3;
-  viewer.resolutionScale = on ? 1 : Math.min(1, 1 / (window.devicePixelRatio || 1) * 1.25);
+  viewer.scene.globe.maximumScreenSpaceError = on ? 1.5 : hp ? 4 : 3;
+  viewer.resolutionScale = on ? 1 : hp ? Math.min(1, 1 / dpr * 1.1) : Math.min(1, 1 / dpr * 1.25);
+  viewer.scene.postProcessStages.fxaa.enabled = !hp;
+  viewer.scene.globe.tileCacheSize = hp ? 160 : 300;
+  viewer.targetFrameRate = hp ? 30 : undefined;
+  if (typeof pcTileset !== "undefined" && pcTileset) {
+    pcTileset.maximumScreenSpaceError = hp ? 24 : 16;
+    pcTileset.pointCloudShading.eyeDomeLighting = !hp;
+  }
   viewer.scene.requestRender();
 }
 // Render hanya saat ada perubahan; animasi air butuh render kontinu
@@ -286,10 +298,47 @@ async function muatKonturAoi() {
   STATE.aoiRing = gj.features[0].geometry.coordinates[0];
 }
 
-function terbangKeAoi(durasi = 2.5) {
-  const [w, s, e] = STATE.info.bbox;
-  viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees((w + e) / 2, s - 0.02, 2100),
-    orientation: { heading: 0, pitch: Cesium.Math.toRadians(-38), roll: 0 }, duration: durasi });
+// Bola pembatas AOI (tinggi tanah rata-rata) -> kamera membingkai seluruh kawasan di layar apa pun
+function bolaAoi() {
+  const h = (STATE.terrainAktif ? STATE.tinggiTanahPusat : 0) + 20;
+  const ring = STATE.aoiRing || (() => { const [w, s, e, n] = STATE.info.bbox; return [[w, s], [e, s], [e, n], [w, n]]; })();
+  return Cesium.BoundingSphere.fromPoints(ring.map(([x, y]) => Cesium.Cartesian3.fromDegrees(x, y, h)));
+}
+function terbangKeAoi(durasi = 2.5, pitch = -38) {
+  viewer.camera.cancelFlight();
+  const bola = bolaAoi();
+  // jarak kamera dihitung dari FOV terkecil layar (lebar di HP tegak, tinggi di laptop) agar seluruh AOI masuk
+  const fr = viewer.camera.frustum, aspek = viewer.canvas.clientWidth / Math.max(1, viewer.canvas.clientHeight);
+  const fovMin = aspek >= 1 ? fr.fovy : 2 * Math.atan(Math.tan(fr.fov / 2) * aspek);
+  const range = bola.radius / Math.sin(fovMin / 2) * 1.05;
+  viewer.camera.flyToBoundingSphere(bola, { duration: durasi,
+    offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(pitch), range),
+    easingFunction: Cesium.EasingFunction.QUADRATIC_IN_OUT });
+}
+const LOKASI = {
+  asn: { lon: 116.69933, lat: -0.97376, h: 30, heading: 35, pitch: -28, range: 950 },
+  void: { lon: 116.70474, lat: -0.97755, h: 0, heading: 0, pitch: -70, range: 1100 },
+};
+function lompatKe(kode) {
+  $("menuLompat").classList.add("hidden");
+  if (kode === "aoi") return terbangKeAoi();
+  if (kode === "atas") return terbangKeAoi(2.5, -89.9);
+  if (kode === "bld005") return fokusBangunan("BLD-005");
+  const L = LOKASI[kode]; if (!L) return;
+  const t = Cesium.Cartesian3.fromDegrees(L.lon, L.lat, (STATE.terrainAktif ? STATE.tinggiTanahPusat : 0) + L.h);
+  viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(t, 1), { duration: 2.2,
+    offset: new Cesium.HeadingPitchRange(Cesium.Math.toRadians(L.heading), Cesium.Math.toRadians(L.pitch), L.range),
+    easingFunction: Cesium.EasingFunction.QUADRATIC_IN_OUT });
+  if (kode === "void") { $("lyVoid").checked = true; tampilOverlay("void_data", true); toast("Area merah = tidak ada data point cloud"); }
+}
+// Deteksi "tersesat": kamera terlalu jauh/tinggi dari AOI atau menghadap langit
+function cekTersesat() {
+  if (!STATE.info || STATE.tur) return $("btnKembali").classList.add("hidden");
+  const cam = viewer.camera, bola = bolaAoi();
+  const jarak = Cesium.Cartesian3.distance(cam.positionWC, bola.center);
+  const tinggi = cam.positionCartographic.height - (STATE.terrainAktif ? STATE.tinggiTanahPusat : 0);
+  const tersesat = jarak > bola.radius + 6000 || tinggi > 9000 || cam.pitch > Cesium.Math.toRadians(-3);
+  $("btnKembali").classList.toggle("hidden", !tersesat);
 }
 
 // ------------------------------------------------------------------ API lingkungan
@@ -601,6 +650,8 @@ function perbaruiGenangan() {
 function fokusBangunan(id) {
   const b = STATE.bangunan.find((x) => x.e.id === id || x.p.id === id);
   if (!b) return toast("Bangunan tidak ditemukan");
+  $("menuLompat").classList.add("hidden");
+  if (isHP()) tutupSheet();
   viewer.selectedEntity = b.e;
   viewer.flyTo(b.e, { duration: 1.5, offset: new Cesium.HeadingPitchRange(Cesium.Math.toRadians(30), Cesium.Math.toRadians(-30), 380) });
 }
@@ -1161,6 +1212,27 @@ function hentikanTur() {
   renderKontinu(!!STATE.genangan?.aktif);
 }
 
+// ------------------------------------------------------------------ lembar panel (HP)
+function tutupSheet() {
+  ["dockKiri", "dockKanan", "dockBawah"].forEach((id) => $(id).classList.add("folded"));
+  document.querySelectorAll("#navHp button").forEach((b) => b.classList.remove("aktif"));
+}
+function bukaSheet(target) {
+  const tombol = document.querySelector(`#navHp [data-buka="${target}"]`);
+  const sudahAktif = tombol?.classList.contains("aktif");
+  tutupSheet();
+  if (sudahAktif) return;                      // tekan lagi = tutup
+  tombol?.classList.add("aktif");
+  if (target === "kanan") $("dockKanan").classList.remove("folded");
+  else if (target === "timeline") { $("dockBawah").classList.remove("folded"); setTimeout(gambarGrafik, 320); }
+  else { $("dockKiri").classList.remove("folded"); document.querySelector(`.tab[data-tab="${target}"]`)?.click(); }
+  viewer.scene.requestRender();
+}
+function aturTampilanAwal() {
+  if (isHP()) tutupSheet();
+  else if (window.innerWidth < 1100) $("dockKanan").classList.add("folded");
+}
+
 // ------------------------------------------------------------------ event UI
 function pasangEvent() {
   document.querySelectorAll(".tab").forEach((t) => t.onclick = () => {
@@ -1169,7 +1241,10 @@ function pasangEvent() {
     if (t.dataset.tab === "tBangunan") gambarHistogram();
     if (t.dataset.tab === "tData") tampilKualitas();
   });
-  document.querySelectorAll(".collapse").forEach((b) => b.onclick = () => { $(b.dataset.target).classList.toggle("folded"); setTimeout(gambarGrafik, 350); });
+  document.querySelectorAll(".collapse").forEach((b) => b.onclick = () => {
+    if (isHP()) return tutupSheet();
+    $(b.dataset.target).classList.toggle("folded"); setTimeout(gambarGrafik, 350);
+  });
   document.querySelectorAll("#segBase button").forEach((b) => b.onclick = () => setBase(b.dataset.base));
   document.querySelectorAll("#segWarna button").forEach((b) => b.onclick = () => {
     STATE.modeWarna = b.dataset.warna;
@@ -1213,7 +1288,25 @@ function pasangEvent() {
   $("mukaAir").oninput = perbaruiGenangan;
   $("bayangan").onchange = (e) => { viewer.shadows = e.target.checked; viewer.scene.globe.enableLighting = e.target.checked; if (e.target.checked) aturJam(); };
   $("jam").oninput = aturJam;
-  $("btnHome").onclick = () => terbangKeAoi();
+  $("btnHome").onclick = () => { $("menuLompat").classList.add("hidden"); terbangKeAoi(); };
+  $("btnKembali").onclick = () => terbangKeAoi();
+  $("btnLompat").onclick = (e) => { e.stopPropagation(); $("menuLompat").classList.toggle("hidden"); };
+  document.querySelectorAll("#menuLompat [data-lompat]").forEach((b) => b.onclick = () => lompatKe(b.dataset.lompat));
+  const cariId = () => { const v = $("lompatId").value.trim().toUpperCase(); if (v) fokusBangunan(/^\d+$/.test(v) ? `BLD-${v.padStart(3, "0")}` : v); };
+  $("lompatGo").onclick = cariId;
+  $("lompatId").onkeydown = (e) => { if (e.key === "Enter") cariId(); };
+  document.addEventListener("click", (e) => { if (!e.target.closest(".dropdown")) $("menuLompat").classList.add("hidden"); });
+  window.addEventListener("keydown", (e) => {
+    if (e.target.closest("input, select, textarea")) return;
+    if (e.key === "h" || e.key === "H") terbangKeAoi();
+  });
+  viewer.camera.percentageChanged = 0.05;
+  viewer.camera.changed.addEventListener(cekTersesat);
+  viewer.camera.moveEnd.addEventListener(cekTersesat);
+  document.querySelectorAll("#navHp button").forEach((b) => b.onclick = () => bukaSheet(b.dataset.buka));
+  // HP: sentuh peta menutup lembar panel supaya peta leluasa digeser
+  viewer.canvas.addEventListener("pointerdown", () => { if (isHP()) tutupSheet(); });
+  MQ_HP.addEventListener?.("change", () => { setGrafisTinggi($("grafisTinggi").checked); aturTampilanAwal(); });
   $("btnFoto").onclick = simpanFoto;
   $("btnAlert").onclick = () => { $("dockKanan").classList.remove("folded"); $("kartuAlert").scrollIntoView({ behavior: "smooth" }); if (!STATE.peringatan?.length) toast("Tidak ada peringatan dalam 48 jam ke depan"); };
   $("btnRefresh").onclick = perbaruiData;
@@ -1242,7 +1335,7 @@ function pasangEvent() {
   $("mukaAir").min = Math.floor(STATE.hips.z_p01); $("mukaAir").max = 60; $("mukaAir").value = 10;
   pasangEvent();
   setGrafisTinggi(false);
-  if (window.innerWidth < 1100) $("dockKanan").classList.add("folded");   // layar sempit: panel kanan dilipat dulu
+  aturTampilanAwal();   // HP: semua panel tertutup; layar sempit: panel kanan dilipat
   await muatBangunan();
   await muatKonturAoi();
   try { STATE.longsor = await (await fetch("data/risiko_longsor.json")).json(); } catch { STATE.longsor = null; }
@@ -1253,9 +1346,11 @@ function pasangEvent() {
   if (!(await muatLod2())) { STATE.lod = "lod1"; document.querySelector('#segLod [data-lod="lod2"]').disabled = true; }
   document.querySelectorAll("#segLod button").forEach((b) => b.classList.toggle("active", b.dataset.lod === STATE.lod));
   await muatPointCloud();
+  setGrafisTinggi($("grafisTinggi").checked);   // terapkan setelan hemat ke point cloud juga
   await aktifkanTerrain($("lyTerrain").checked);
   perbaruiLongsor();
   terbangKeAoi(3);
+  $("daftarIdBangunan").innerHTML = STATE.bangunan.map((b) => `<option value="${b.p.id}">${b.p.jenis}</option>`).join("");
   await perbaruiData();
   perbaruiGenangan();
   setInterval(perbaruiData, CFG.REFRESH_MENIT * 60000);
