@@ -1206,12 +1206,209 @@ async function mulaiTur() {
 }
 function hentikanTur() {
   STATE.tur = false;
+  if (STATE.video) { STATE.video = false; clearInterval(STATE.videoTimer); $("btnVideo").innerHTML = "&#127916; <span class=\"lbl-panjang\">Video</span>"; $("turBar").style.transition = ""; }
   viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
   $("btnTur").innerHTML = "&#9654; Tur";
   $("tur").classList.add("hidden");
   viewer.scene.globe.tileCacheSize = 300;
   if (pcTileset) pcTileset.preloadWhenHidden = false;
   renderKontinu(!!STATE.genangan?.aktif);
+}
+
+
+// ------------------------------------------------------------------ MODE VIDEO (±5:30, untuk rekam layar deliverable #5)
+// Berbeda dari tur singkat: setiap langkah punya WAKTU MULAI tetap (detik sejak awal), sehingga
+// durasi total tetap 5:30 dan cocok dengan naskah narasi (laporan/naskah_video_5m30.md).
+const VIDEO_DETIK = 330;
+const fmtMenit = (d) => `${String(Math.floor(d / 60)).padStart(2, "0")}:${String(Math.floor(d % 60)).padStart(2, "0")}`;
+const jeda = async (ms) => { const a = performance.now(); while (STATE.tur && performance.now() - a < ms) await tunggu(80); };
+function captionVideo(judul, teks) {
+  const box = $("tur");
+  box.classList.add("ganti");
+  setTimeout(() => { $("turJudul").textContent = judul; $("turTeks").innerHTML = teks; box.classList.remove("ganti"); }, 220);
+}
+// Timeline 72 jam berjalan per jam (berbasis frame) selama `ms` milidetik
+function putarTimeline(ms) {
+  const max = Number($("sliderWaktu").max);
+  return new Promise((res) => {
+    const t0 = performance.now(); let akhir = -1;
+    const langkah = (t) => {
+      if (!STATE.tur) return res();
+      const i = Math.min(max, Math.floor(((t - t0) / ms) * (max + 1)));
+      if (i !== akhir) { akhir = i; setWaktu(i); }
+      if (i < max) requestAnimationFrame(langkah); else res();
+    };
+    requestAnimationFrame(langkah);
+  });
+}
+function gulirKe(id) { $(id)?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+
+const LANGKAH_VIDEO = [
+  // ---------------- 0 · PEMBUKA (0:00–0:25)
+  [0, "Digital Twin KIPP IKN", "Kawasan Inti Pusat Pemerintahan Ibu Kota Nusantara — dari <b>point cloud drone 364 juta titik</b> menjadi model 3D yang terhubung data lingkungan <b>real-time</b>.", async () => {
+    resetTampilan(); setLod("lod2"); klikTab("tLayer");
+    $("dockKanan").classList.add("folded"); $("dockBawah").classList.add("folded");
+    const [w, s, e] = STATE.info.bbox;
+    await terbang((w + e) / 2, s - 0.02, 2000, 0, -38, 5);
+  }],
+  [12, "Alur pekerjaan", "Data statis (point cloud, DTM/DSM) → model 3D (LOD1 &amp; LOD2) → data dinamis (3 API) → analisis genangan, longsor &amp; bayangan.", async () => {
+    const [w, s, e] = STATE.info.bbox;
+    await terbang((w + e) / 2 + 0.002, s - 0.019, 1900, 28, -36, 12);
+  }],
+  // ---------------- 1 · DATA HASIL OLAHAN (0:25–1:05)
+  [25, "1 · Point cloud warna RGB", "Hasil pengolahan disajikan sebagai <b>Cesium 3D Tiles</b>. Kerapatan rata-rata <b>63,7 titik/m²</b> — struktur gedung dan pohon terlihat jelas.", async () => {
+    gayaPC("rgb"); setCek("lyPC", true); pudar("lyOrtho", false); setCek("lyBangunan", false);
+    const b = pusatBangunan("BLD-018");
+    await terbang(b.pusat[0] - 0.004, b.pusat[1] - 0.005, 420, 30, -25, 6);
+  }],
+  [37, "1 · Klasifikasi point cloud", "Filter noise (ELM + statistical outlier) dan klasifikasi ground <b>SMRF</b>: <span style='color:#bcaaa4'>ground 43,8%</span>, <span style='color:#4fc3f7'>non-ground 53,9%</span>, <span style='color:#ff1744'>noise 2,3%</span>.", async () => {
+    gayaPC("kelas"); await orbit("BLD-018", 380, 70, 9.5);
+  }],
+  [49, "1 · Hillshade &amp; kontur", "Dari titik ground dibuat <b>DTM &amp; DSM 0,5 m</b>; turunannya hillshade, kemiringan lereng, dan kontur 10 m.", async () => {
+    setCek("lyPC", false); pudar("lyHillshade", true); setCek("lyKontur", true);
+    const [w, s, e] = STATE.info.bbox;
+    await terbang((w + e) / 2 + 0.004, s - 0.012, 1300, 340, -30, 5);
+  }],
+  [57, "1 · Terrain 3D dari DTM", "DTM menjadi <b>terrain 3D</b> Cesium (koreksi geoid ±53,5 m) — relief lereng dan lembah ikut terlihat dengan orthophoto.", async () => {
+    pudar("lyHillshade", false); setCek("lyKontur", false); pudar("lyOrtho", true);
+    const [w, s, e] = STATE.info.bbox;
+    await terbang((w + e) / 2 + 0.004, s - 0.01, 750, 320, -22, 7);
+  }],
+  // ---------------- 2 · MODEL BANGUNAN (1:05–1:50)
+  [65, "2 · Bangunan LOD1", "40 footprint diekstraksi otomatis dari nDSM + indeks vegetasi, lalu diekstrusi menjadi <b>LOD1</b> beratribut: ID, tinggi, jenis, luas, lantai.", async () => {
+    setCek("lyBangunan", true); setLod("lod1");
+    await orbit("BLD-018", 420, 60, 10);
+  }],
+  [78, "2 · Bangunan LOD2", "Atap direkonstruksi <b>model-driven</b>: datar, bertingkat, shed, pelana, limasan. RMSE terhadap DSM turun <b>2,50 → 1,25 m</b>; diekspor ke CityJSON.", async () => {
+    setLod("lod2"); await orbit("BLD-018", 420, 80, 10);
+  }],
+  [90, "2 · Warna menurut tinggi", "Mode warna bisa diganti: jenis, <b>tinggi</b>, jumlah lantai, atau kelas risiko longsor. Filter tinggi minimum juga tersedia.", async () => {
+    klikTab("tBangunan"); $("dockKiri").classList.remove("folded");
+    document.querySelector('#segWarna [data-warna="tinggi"]').click();
+    const [w, s, e] = STATE.info.bbox;
+    await terbang((w + e) / 2 - 0.002, s - 0.016, 1100, 15, -34, 6);
+  }],
+  [98, "2 · Klik bangunan → atribut", "Klik sebuah bangunan untuk melihat <b>ID, tinggi, jenis, luas, dan tipe atap</b> dari atribut model.", async () => {
+    const b = pusatBangunan("BLD-014");
+    await terbang(b.pusat[0] - 0.0008, b.pusat[1] - 0.001, 70 + b.p.z_dasar_m + STATE.offsetTinggi - STATE.tinggiTanahPusat, 35, -28, 3.5);
+    await jeda(1200); viewer.selectedEntity = b.e; await jeda(4500); viewer.selectedEntity = undefined;
+  }],
+  // ---------------- 3 · INTERAKSI 3D (1:50–2:40)
+  [110, "3 · Zoom, geser, miring &amp; putar", "Navigasi 3D bebas: <b>zoom</b> ke dekat gedung, ubah <b>kemiringan</b> kamera, lalu <b>putar</b> mengelilingi kawasan (mouse atau sentuhan).", async () => {
+    document.querySelector('#segWarna [data-warna="jenis"]').click(); $("dockKiri").classList.remove("folded"); klikTab("tLayer");
+    const b = pusatBangunan("BLD-018"), zt = b.p.z_dasar_m + STATE.offsetTinggi - STATE.tinggiTanahPusat;
+    await terbang(b.pusat[0] - 0.0012, b.pusat[1] - 0.0016, 150 + zt, 20, -16, 4);
+    await terbang(b.pusat[0] - 0.0012, b.pusat[1] - 0.0016, 280 + zt, 20, -48, 4);
+    await terbang(b.pusat[0] + 0.0014, b.pusat[1] - 0.0016, 420 + zt, 140, -34, 5);
+  }],
+  [125, "3 · Ganti peta dasar", "Peta dasar dapat diganti <b>Satelit / OSM / Gelap</b> tanpa memuat ulang model 3D.", async () => {
+    const [w, s, e] = STATE.info.bbox;
+    await terbang((w + e) / 2, s - 0.03, 3400, 0, -30, 3);
+    await jeda(600); setBase("osm"); await jeda(3200); setBase("gelap"); await jeda(3200); setBase("satelit"); await jeda(1000);
+  }],
+  [140, "3 · Navigasi cepat: Lompat ke &amp; cari ID", "Menu <b>Lompat ke</b> dan pencarian ID bangunan memudahkan menemukan lokasi; tombol <b>Ke Area KIPP</b> mengembalikan tampilan jika tersesat.", async () => {
+    $("btnLompat").click(); await jeda(1500);
+    $("lompatId").value = "BLD-014"; await jeda(900); $("lompatGo").click(); await jeda(4500);
+    viewer.selectedEntity = undefined;
+    $("btnLompat").click(); await jeda(800); lompatKe("asn"); await jeda(4500);
+    $("btnHome").click(); await jeda(2500);
+  }],
+  // ---------------- 4 · PEMBARUAN API (2:40–3:40)
+  [160, "4 · API cuaca — Open-Meteo", "Suhu, kelembapan, <b>curah hujan</b>, kecepatan &amp; arah angin, serta tutupan awan. Stasiun virtual 3D menampilkan <b>panah angin</b>.", async () => {
+    $("dockKiri").classList.add("folded"); $("dockKanan").classList.remove("folded");
+    const [lon, lat] = STATE.center;
+    await terbang(lon - 0.003, lat - 0.0085, 520, 18, -20, 4);
+    gulirKe("kartuCuaca");
+  }],
+  [172, "4 · API kualitas udara — Open-Meteo", "<b>AQI (US)</b>, PM2.5, PM10, CO, NO₂, dan O₃. Kubah 3D berubah warna menurut kategori AQI.", async () => {
+    setCek("lyAqi", true); gulirKe("kartuUdara"); await jeda(6000);
+  }],
+  [184, "4 · API lalu lintas — TomTom", "Kecepatan aktual vs kecepatan bebas hambatan, tingkat kemacetan, dan waktu tempuh dari <b>TomTom Traffic Flow</b>.", async () => {
+    setCek("lyAqi", false); setCek("lyTraffic", true);
+    gulirKe($("kartuTraffic").classList.contains("hidden") ? "kartuUdara" : "kartuTraffic"); await jeda(7000);
+  }],
+  [194, "4 · Pembaruan otomatis", "Ketiga API diperbarui <b>otomatis tiap 10 menit</b>. Tekan <b>Perbarui sekarang</b> — waktu pembaruan &amp; jumlah pembaruan ikut berubah.", async () => {
+    gulirKe("btnRefresh"); await jeda(1500);
+    $("btnRefresh").click(); await jeda(4500);
+    $("turTeks").innerHTML = `Pembaruan ke-<b>${$("jmlUpdate").textContent}</b> · diperbarui pukul <b>${$("waktuUpdate").textContent}</b> WITA. Indikator 3D, kartu, grafik &amp; peringatan ikut disegarkan.`;
+    await jeda(4000);
+  }],
+  [206, "4 · Timeline 72 jam &amp; peringatan dini", "Geser waktu dari 24 jam lalu → 48 jam ke depan: <b>indikator 3D, kartu &amp; grafik</b> berubah per jam. Peringatan dini muncul bila ambang terlampaui.", async () => {
+    $("dockBawah").classList.remove("folded");
+    await putarTimeline(9000);
+    await jeda(500); setWaktu(null); await jeda(500);
+    $("btnAlert").click(); await jeda(2000);
+  }],
+  // ---------------- 5 · ANALISIS (3:40–4:50)
+  [220, "5 · Simulasi genangan — muka air naik", "Model <i>bathtub</i> dari kurva hipsometri DTM: muka air dinaikkan, bangunan yang terendam berubah <b>biru</b>.", async () => {
+    $("dockKanan").classList.add("folded"); $("dockBawah").classList.add("folded"); $("dockKiri").classList.remove("folded"); klikTab("tAnalisis");
+    document.querySelector('#segGenangan [data-mode="manual"]').click(); setCek("genanganOn", true);
+    const [w, s, e] = STATE.info.bbox;
+    await terbang((w + e) / 2 - 0.003, s - 0.014, 1250, 10, -32, 3);
+    await animasiNilai("mukaAir", Math.ceil(STATE.hips.z_p01), 26, 11);
+  }],
+  [238, "5 · Genangan dari skenario hujan", "Hujan ekstrem <b>200 mm</b> hanya menaikkan muka air ±<b>8,4 m MSL</b> — tidak ada bangunan KIPP yang terdampak. Bangunan pertama baru terendam di ±2.080 mm.", async () => {
+    document.querySelector('#segGenangan [data-mode="hujan"]').click();
+    $("skenarioHujan").value = "200"; $("skenarioHujan").dispatchEvent(new Event("change"));
+    await jeda(9000);
+  }],
+  [248, "5 · Risiko longsor", "Kerentanan lereng di sekitar tiap bangunan × hujan 24 jam. Skenario 100 mm: <b>10 bangunan Siaga</b>, 24 Waspada.", async () => {
+    setCek("genanganOn", false);
+    $("hujanLongsor").value = "100"; $("hujanLongsor").dispatchEvent(new Event("change")); setCek("longsorOn", true);
+    const siaga = STATE.bangunan.filter((b) => infoLongsor(b.p.id)?.kerentanan === "Tinggi");
+    const t = siaga[0] || STATE.bangunan[0];
+    await terbang(t.pusat[0] - 0.0025, t.pusat[1] - 0.0035, 330 + t.p.z_dasar_m + STATE.offsetTinggi - STATE.tinggiTanahPusat, 30, -30, 3.5);
+    await jeda(2000); viewer.selectedEntity = t.e; await jeda(4500); viewer.selectedEntity = undefined;
+  }],
+  [262, "5 · Bayangan matahari", "Posisi matahari dihitung dari tanggal &amp; jam: geser dari <b>pagi → sore</b> untuk melihat bayangan gedung di atas terrain.", async () => {
+    setCek("longsorOn", false); $("hujanLongsor").value = "f24"; $("hujanLongsor").dispatchEvent(new Event("change"));
+    $("jam").value = "7"; setCek("bayangan", true);
+    const L = LOKASI.asn;
+    await terbang(L.lon, L.lat - 0.004, 350, 0, -30, 4);
+    await animasiNilai("jam", 7, 17, 15);
+  }],
+  // ---------------- 6 · KUALITAS DATA (4:50–5:15)
+  [290, "6 · Evaluasi kualitas data", "Peta kerapatan point cloud (jalur terbang terlihat) dan <span style='color:#ff1744'>area tanpa data</span> ±4% AOI — dasar membaca keterbatasan model.", async () => {
+    setCek("bayangan", false); $("jam").value = "12"; aturJam();
+    klikTab("tData"); pudar("lyOrtho", false); pudar("lyDensitas", true); pudar("lyVoid", true);
+    const [w, s, e] = STATE.info.bbox;
+    await terbang((w + e) / 2, s - 0.008, 2600, 0, -60, 4);
+  }],
+  [302, "6 · Validasi LOD2 terhadap DSM", "LOD2 lebih baik daripada LOD1 pada <b>82,5%</b> bangunan; piksel dalam ±1 m naik <b>39,2% → 66,5%</b>.", async () => {
+    pudar("lyDensitas", false); pudar("lyVoid", false); pudar("lyOrtho", true); await jeda(1000);
+    setLod("lod2"); await orbit("BLD-018", 450, 55, 8);
+  }],
+  // ---------------- 7 · PENUTUP (5:15–5:30)
+  [315, "Digital Twin KIPP IKN — Terima kasih", "Data statis → model 3D → data dinamis → analisis untuk <b>pengambilan keputusan</b>.<br><span style='font-size:12px;opacity:.85'>rafaeldimaskristyawan-creator.github.io/digital-twin-kipp-ikn</span>", async () => {
+    resetTampilan(); klikTab("tLayer"); $("dockKiri").classList.remove("folded"); $("dockKanan").classList.remove("folded"); $("dockBawah").classList.remove("folded");
+    const [w, s, e] = STATE.info.bbox;
+    await terbang((w + e) / 2, s - 0.02, 2000, 0, -38, 5);
+  }],
+];
+
+async function mulaiVideo() {
+  if (STATE.tur) return hentikanTur();
+  STATE.tur = true; STATE.video = true;
+  $("btnVideo").innerHTML = "&#9632; <span class=\"lbl-panjang\">Stop</span>";
+  $("tur").classList.remove("hidden");
+  $("turJudul").textContent = "Menyiapkan data…"; $("turTeks").textContent = "Memuat overlay &amp; point cloud agar rekaman tidak tersendat.";
+  renderKontinu(true);
+  await pramuatTur();
+  const t0 = performance.now(), detik = () => (performance.now() - t0) / 1000;
+  const perbaruiJam = () => { const d = Math.min(VIDEO_DETIK, detik()); $("turLangkah").textContent = `${fmtMenit(d)} / ${fmtMenit(VIDEO_DETIK)}`; $("turBar").style.width = `${(d / VIDEO_DETIK) * 100}%`; };
+  $("turBar").style.transition = "none";
+  perbaruiJam(); STATE.videoTimer = setInterval(perbaruiJam, 250);
+  for (let i = 0; i < LANGKAH_VIDEO.length && STATE.tur; i++) {
+    const [mulai, judul, teks, aksi] = LANGKAH_VIDEO[i];
+    while (STATE.tur && detik() < mulai) await tunggu(80);
+    if (!STATE.tur) break;
+    captionVideo(judul, teks);
+    const terlambat = detik() - mulai;
+    if (terlambat > 1.5) console.warn(`Video: langkah ${i} terlambat ${terlambat.toFixed(1)} dtk`);
+    try { await Promise.race([aksi(), tunggu(Math.max(1, (LANGKAH_VIDEO[i + 1]?.[0] ?? VIDEO_DETIK) - detik() + 3) * 1000)]); } catch (e) { console.warn("Langkah video", i, e); }
+  }
+  while (STATE.tur && detik() < VIDEO_DETIK) await tunggu(100);
+  if (STATE.tur) hentikanTur();
 }
 
 // ------------------------------------------------------------------ lembar panel (HP)
@@ -1265,6 +1462,7 @@ function pasangEvent() {
   $("grafisTinggi").onchange = (e) => setGrafisTinggi(e.target.checked);
   document.querySelectorAll("#segLod button").forEach((b) => b.onclick = () => setLod(b.dataset.lod));
   $("btnTur").onclick = mulaiTur;
+  $("btnVideo").onclick = mulaiVideo;
   $("turStop").onclick = hentikanTur;
   window.addEventListener("keydown", (e) => { if (e.key === "Escape" && STATE.tur) hentikanTur(); });
   $("lyPC").onchange = (e) => { if (pcTileset) pcTileset.show = e.target.checked; $("segPC").classList.toggle("hidden", !e.target.checked); viewer.scene.requestRender(); };
